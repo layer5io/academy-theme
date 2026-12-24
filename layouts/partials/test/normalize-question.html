@@ -56,7 +56,7 @@
   "text" (printf "%v" (partial "test/first-set.html" (slice $question.text)))
   "type" $questionType
   "marks" (int (or $question.marks 0))
-  "explanation" (printf "%v" (or $question.explanation ""))
+  "explanation" (printf "%v" (partial "test/first-set.html" (slice $question.explanation)))
   "caseSensitive" (or $question.caseSensitive $question.case_sensitive false)
   "options" $options
   "correctAnswer" $correctAnswer
