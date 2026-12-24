@@ -18,6 +18,6 @@
 "competencies": {{ $page.Params.competencies | jsonify }},
 "objectives": {{ $page.Params.objectives | jsonify }},
 "audience": {{ $page.Params.audience | jsonify }},
-"prerequisiteKnowledge": {{ or $page.Params.prerequisiteKnowledge $page.Params.prerequisite_knowledge | jsonify }},
-"relatedResources": {{ or $page.Params.relatedResources $page.Params.related_resources | jsonify }}
+"prerequisiteKnowledge": {{ cond (isset $page.Params "prerequisiteknowledge") $page.Params.prerequisiteKnowledge $page.Params.prerequisite_knowledge | jsonify }},
+"relatedResources": {{ cond (isset $page.Params "relatedresources") $page.Params.relatedResources $page.Params.related_resources | jsonify }}
 
