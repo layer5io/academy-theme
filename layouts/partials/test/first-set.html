@@ -1,0 +1,9 @@
+{{- /* Returns the first value that is not nil or "". Unlike `or`, it keeps 0 and false. */ -}}
+{{- $value := "" -}}
+{{- range . -}}
+  {{- if and (ne . nil) (ne . "") -}}
+    {{- $value = . -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+{{- return $value -}}

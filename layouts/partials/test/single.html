@@ -48,13 +48,11 @@
   {{- $total = add $total (or .marks 0) }}
 {{- end }}
 
-{{- $maxAttempts := int (or $p.maxAttempts $p.max_attempts 0) -}}
-{{- if and (eq $maxAttempts 0) (gt $numberOfQuestionSets 1) -}}
-    {{ $maxAttempts = $numberOfQuestionSets -}}
-{{- end -}}
+{{- $defaultMaxAttempts := cond (gt $numberOfQuestionSets 1) $numberOfQuestionSets 0 -}}
+{{- $maxAttempts := int (partial "test/first-set.html" (slice $p.maxAttempts $p.max_attempts $defaultMaxAttempts)) -}}
 
 {{- $timeLimit := int (or $p.timeLimit $p.time_limit 0) -}}
-{{- $passPercentage := int (or $p.passPercentage $p.pass_percentage 70) -}}
+{{- $passPercentage := int (partial "test/first-set.html" (slice $p.passPercentage $p.pass_percentage 70)) -}}
 
 {{- $prerequisites := slice -}}
 {{- range $rawPrerequisites -}}
