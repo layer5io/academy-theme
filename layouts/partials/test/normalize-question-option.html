@@ -5,6 +5,6 @@
 
 {{- return (dict
   "id" (partial "academy/normalize-id.html" (dict "value" $optionKey "scope" (printf "%s#option:%s" $questionScope $optionKey)))
-  "text" (printf "%v" (or $option.text ""))
+  "text" (printf "%v" (partial "test/first-set.html" (slice $option.text)))
   "isCorrect" (or $option.isCorrect $option.is_correct false)
 ) -}}

@@ -9,7 +9,7 @@
 {{- $optionIdMap := dict -}}
 
 {{- range $optionIndex, $option := ($question.options | default (slice)) -}}
-  {{- $optionKey := trim (printf "%v" (or $option.id (printf "option-%d" (add $optionIndex 1)))) " \n\r\t" -}}
+  {{- $optionKey := trim (printf "%v" (partial "test/first-set.html" (slice $option.id (printf "option-%d" (add $optionIndex 1))))) " \n\r\t" -}}
   {{- $canonicalOption := partial "test/normalize-question-option.html" (dict
     "index" $optionIndex
     "option" $option
@@ -22,8 +22,9 @@
   {{- end -}}
 {{- end -}}
 
-{{- $correctAnswer := trim (printf "%v" (or $question.correctAnswer $question.correct_answer "")) " \n\r\t" -}}
-{{- if eq $correctAnswer "" -}}
+{{- $correctAnswer := trim (printf "%v" (partial "test/first-set.html" (slice $question.correctAnswer $question.correct_answer))) " \n\r\t" -}}
+{{- /* An unquoted 0 or false does not override options marked with isCorrect. */ -}}
+{{- if or (eq $correctAnswer "") (and $correctOptionIds (not (or $question.correctAnswer $question.correct_answer))) -}}
   {{- if eq $questionType "multiple-answers" -}}
     {{- $correctAnswer = delimit $correctOptionIds "," -}}
   {{- else if gt (len $correctOptionIds) 0 -}}
@@ -52,7 +53,7 @@
 
 {{- $canonicalQuestion := dict
   "id" (partial "academy/normalize-id.html" (dict "value" $questionKey "scope" $questionScope))
-  "text" (printf "%v" (or $question.text ""))
+  "text" (printf "%v" (partial "test/first-set.html" (slice $question.text)))
   "type" $questionType
   "marks" (int (or $question.marks 0))
   "explanation" (printf "%v" (or $question.explanation ""))
