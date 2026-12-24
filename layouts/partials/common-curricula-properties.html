@@ -9,7 +9,7 @@
 "id": {{ $id | jsonify }},
 "level": {{ $page.Params.level | jsonify }},
 "description": {{ $page.Description | jsonify }},
-"weight": {{ $page.Params.Order | jsonify }},
+"weight": {{ $page.Params.weight | jsonify }},
 "banner": {{ $banner_url | jsonify }},
 "permalink": {{ $page.RelPermalink | jsonify }},
 "type": {{ $type | jsonify }},
@@ -18,6 +18,6 @@
 "competencies": {{ $page.Params.competencies | jsonify }},
 "objectives": {{ $page.Params.objectives | jsonify }},
 "audience": {{ $page.Params.audience | jsonify }},
-"prerequisiteKnowledge": {{ $page.Params.prerequisite_knowledge | jsonify }},
-"relatedResources": {{ $page.Params.related_resources | jsonify }}
+"prerequisiteKnowledge": {{ or $page.Params.prerequisiteKnowledge $page.Params.prerequisite_knowledge | jsonify }},
+"relatedResources": {{ or $page.Params.relatedResources $page.Params.related_resources | jsonify }}
 

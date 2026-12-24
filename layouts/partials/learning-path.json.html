@@ -59,9 +59,9 @@
     "competencies": {{ .Params.competencies | jsonify }},
     "objectives": {{ .Params.objectives | jsonify }},
     "audience": {{ .Params.audience | jsonify }},
-    "prerequisiteKnowledge": {{ .Params.prerequisite_knowledge | jsonify }},
-    "relatedResources": {{ .Params.related_resources | jsonify }},
-    "additionalAttributes": {{ .Params.additional_attributes | jsonify }},
+    "prerequisiteKnowledge": {{ or .Params.prerequisiteKnowledge .Params.prerequisite_knowledge | jsonify }},
+    "relatedResources": {{ or .Params.relatedResources .Params.related_resources | jsonify }},
+    "additionalAttributes": {{ or .Params.additionalAttributes .Params.additional_attributes | jsonify }},
     "children": [
       {{- range $j, $c := .Pages }}
         {{- if $j }},{{ end }}
