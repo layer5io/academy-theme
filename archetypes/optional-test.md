@@ -6,7 +6,7 @@ level: "beginner" # Difficulty level of the test
 category: "Programming Languages" # Category of the test
 tags: ["golang", "basics", "syntax", "fundamentals"] # Tags for the test, useful for search and categorization
 type: "test" # Type of the content, in this case, a test ( required for the test to be recognized by the system )
-is_optional: true # Indicates that this test is optional and does not need to be completed to take the final exam
+isOptional: true # Indicates that this test is optional and does not need to be completed to take the final exam
 
 questions:
   # IDs can stay short slugs in front matter; academy-theme derives stable UUIDs in emitted quiz JSON.

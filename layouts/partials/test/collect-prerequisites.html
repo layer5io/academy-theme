@@ -19,7 +19,7 @@
 
     {{- range $ctx.Parent.Pages -}}
       {{- if and (eq .Type "test") (ne $ctx .) -}}
-        {{- if eq (.Params.is_optional | default false) false -}}
+        {{- if not (or .Params.isOptional .Params.is_optional) -}}
           {{ $id := partial "id.html" . }}
           {{- $item := dict
               "id" $id
