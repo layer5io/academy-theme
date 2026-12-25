@@ -1,7 +1,7 @@
 // Builds the pages in ./content with this theme and checks where their images and videos point.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -31,7 +31,9 @@ const readSources = (page) => {
 // Whether a browser on that page gets a file that the build published.
 const isPublished = (page, src) => {
   const url = new URL(src, `${base}courses/org/course/${page}/`).href;
-  return url.startsWith(base) && existsSync(join(site, decodeURIComponent(url.slice(base.length))));
+  if (!url.startsWith(base)) return false;
+  const target = join(site, decodeURIComponent(url.slice(base.length)));
+  return statSync(target, { throwIfNoEntry: false })?.isFile() === true;
 };
 
 const assertPublished = (page, names) => {
@@ -68,6 +70,8 @@ test("other paths stay as written", () => {
 
   assert.deepEqual(sources, {
     parent: "../logo.png",
+    "parent after a dot": "./../logo.png",
+    "parent after a folder": "diagrams/../../logo.png",
     root: "/images/logo.png",
     remote: "https://example.com/logo.png",
     "other host": "//example.com/logo.png",

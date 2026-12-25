@@ -9,7 +9,8 @@
 {{- $path := .path -}}
 {{- $page := .page -}}
 {{- with (try (urls.Parse $path)).Value -}}
-  {{- if and .Path (not (hasPrefix .Path "/")) $page.File (fileExists (path.Join $page.File.Dir .Path)) -}}
+  {{- $clean := path.Clean .Path -}}
+  {{- if and .Path (not (hasPrefix .Path "/")) (ne $clean "..") (not (hasPrefix $clean "../")) $page.File (fileExists (path.Join $page.File.Dir .Path)) -}}
     {{- $path = partial "hextra/utils/file-path" $ -}}
   {{- end -}}
 {{- end -}}
