@@ -40,6 +40,8 @@
   
   {{ $mainContent }}
 
+  {{ if .IsSection }}{{ partial "section-index.html" . }}{{ end }}
+
   {{ if or $p.answer_embed_link $p.answer_catalog_link }}
     <div class="lab-action-card">
       <div class="lab-action-header">
