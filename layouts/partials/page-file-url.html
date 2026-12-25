@@ -1,0 +1,16 @@
+{{/*
+  Return the URL for a file path written in a page's Markdown or shortcodes.
+  A page that is not a bundle is served one level below its folder, so a file next to it needs "../".
+  Any other path is returned as written.
+  @param {dict} . - A dictionary containing:
+  - "page" {page}: The page the file appears on.
+  - "path" {string}: The path as written.
+*/}}
+{{- $path := .path -}}
+{{- $page := .page -}}
+{{- with (try (urls.Parse $path)).Value -}}
+  {{- if and .Path (not (hasPrefix .Path "/")) $page.File (fileExists (path.Join $page.File.Dir .Path)) -}}
+    {{- $path = partial "hextra/utils/file-path" $ -}}
+  {{- end -}}
+{{- end -}}
+{{- return $path -}}

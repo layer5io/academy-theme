@@ -30,6 +30,7 @@
     "postbuild:production": "npm run _check:links",
     "test": "npm run check:links",
     "test:quiz": "node --test tests/quiz-json/quiz-json.test.mjs",
+    "test:images": "node --test tests/images/images.test.mjs",
     "_lint:md": "markdownlint-cli2 \"content/**/*.md\"",
     "lint": "npm run _lint:md",
     "lint:fix": "npm run _lint:md -- --fix",

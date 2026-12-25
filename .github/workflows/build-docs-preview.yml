@@ -113,6 +113,10 @@ jobs:
         if: github.event.action != 'closed'
         run: npm run test:quiz
 
+      - name: Check image paths
+        if: github.event.action != 'closed'
+        run: npm run test:images
+
       # preview/ wraps pr/ and public/ so the upload has a single path. With multiple paths,
       # upload-artifact roots at their common ancestor, so on closed events (no public/)
       # pr/ would become the root and downstream reads of pr/* would fail.
