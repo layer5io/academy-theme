@@ -30,6 +30,7 @@
     "postbuild:production": "npm run _check:links",
     "test": "npm run check:links",
     "test:archetypes": "node --test tests/archetypes/archetypes.test.mjs",
+    "test:shortcodes": "node --test tests/shortcodes/shortcodes.test.mjs",
     "test:quiz": "node --test tests/quiz-json/quiz-json.test.mjs",
     "_lint:md": "markdownlint-cli2 \"content/**/*.md\"",
     "lint": "npm run _lint:md",
