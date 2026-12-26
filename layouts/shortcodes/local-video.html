@@ -1,8 +1,8 @@
 <video 
   src="{{ .Get "src" }}" 
   class="card-img-top w-100 h-100 object-fit-cover" 
-  {{ if ne (printf "%v" (.Get "muted" | default "false")) "false" }}muted{{ end }} 
-  {{ if ne (printf "%v" (.Get "autoplay" | default "false")) "false" }}autoplay{{ end }}
-  {{ if ne (printf "%v" (.Get "loop" | default "false")) "false" }}loop{{ end }} 
+  {{ if ne (lower (.Get "muted" | default "false")) "false" }}muted{{ end }} 
+  {{ if ne (lower (.Get "autoplay" | default "false")) "false" }}autoplay{{ end }}
+  {{ if ne (lower (.Get "loop" | default "false")) "false" }}loop{{ end }} 
   controls>
 </video>

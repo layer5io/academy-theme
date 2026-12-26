@@ -44,7 +44,7 @@
 -->
 {{ $size := .Get "size" | default "full" }}
 {{ $style := .Get "style" }}
-{{ $showOpenLink := ne (printf "%v" (.Get "showOpenLink")) "false" }}
+{{ $showOpenLink := ne (lower (.Get "showOpenLink")) "false" }}
 
 <style>
 .meshery-embed-container {

@@ -9,18 +9,25 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-// The parameters as they are written in the shortcode call, and whether the option should be on.
+// The parameters as they are written in the shortcode call, and the options that should be on.
+const options = ["muted", "autoplay", "loop"];
 const video = {
-  "video-none": ["", false],
-  "video-true": ['muted="true" autoplay="true" loop="true"', true],
-  "video-false": ['muted="false" autoplay="false" loop="false"', false],
-  "video-unquoted-true": ["muted=true autoplay=true loop=true", true],
-  "video-unquoted-false": ["muted=false autoplay=false loop=false", false],
+  "video-none": ["", []],
+  "video-true": ['muted="true" autoplay="true" loop="true"', options],
+  "video-false": ['muted="false" autoplay="false" loop="false"', []],
+  "video-capitalised-false": ['muted="False" autoplay="FALSE" loop="False"', []],
+  "video-unquoted-true": ["muted=true autoplay=true loop=true", options],
+  "video-unquoted-false": ["muted=false autoplay=false loop=false", []],
+  "video-only-muted": ['muted="true" autoplay="false" loop="false"', ["muted"]],
+  "video-only-autoplay": ['muted="false" autoplay="true" loop="false"', ["autoplay"]],
+  "video-only-loop": ['muted="false" autoplay="false" loop="true"', ["loop"]],
 };
+// The parameter, and whether the link should be shown.
 const embed = {
   "embed-none": ["", true],
   "embed-true": ['showOpenLink="true"', true],
   "embed-false": ['showOpenLink="false"', false],
+  "embed-capitalised-false": ['showOpenLink="False"', false],
   "embed-unquoted-false": ["showOpenLink=false", false],
 };
 
@@ -52,9 +59,7 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 for (const [slug, [params, on]] of Object.entries(video)) {
   test(`local-video ${params || "without options"}`, () => {
     const [tag] = readPage(slug).match(/<video[^>]*>/);
-    for (const option of ["muted", "autoplay", "loop"]) {
-      assert.equal(new RegExp(`\\s${option}[\\s>]`).test(tag), on, `${option} in ${tag}`);
-    }
+    assert.deepEqual(options.filter((option) => new RegExp(`\\s${option}[\\s>]`).test(tag)), on, tag);
   });
 }
 
