@@ -97,6 +97,10 @@ jobs:
             npm install
           fi
 
+      - name: Check curricula JSON
+        if: github.event.action != 'closed'
+        run: npm run test:curricula
+
       - name: Build PR preview
         if: github.event.action != 'closed'
         env:

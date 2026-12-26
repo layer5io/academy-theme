@@ -34,6 +34,7 @@
     "_lint:md": "markdownlint-cli2 \"content/**/*.md\"",
     "lint": "npm run _lint:md",
     "lint:fix": "npm run _lint:md -- --fix",
+    "test:curricula": "node --test tests/curricula-json/curricula-json.test.mjs",
     "update:pkg:dep": "npm install --save-dev autoprefixer@latest postcss@latest postcss-cli@latest markdownlint-cli2@latest",
     "update:pkg:hugo": "npm install --save-dev --save-exact hugo-extended@latest"
   },
