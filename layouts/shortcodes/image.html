@@ -1,4 +1,4 @@
-{{ $src := .Get "src" }}
+{{ $src := partial "page-file-url.html" (dict "page" .Page "path" (.Get "src")) }}
 {{ $width := .Get "width" | default "100%" }}
 {{ $align := .Get "align" | default "center" }}
 {{ $alt := .Get "alt" | default "" }}
