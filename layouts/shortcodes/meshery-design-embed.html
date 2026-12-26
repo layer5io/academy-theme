@@ -8,6 +8,7 @@
   -- Usage: 
   {{/*< meshery-design-embed src="path/to/embed.js" id="unique-id" size="full|half" >*/}}
   size: "full" for full-width (default), "half" for half-width display
+  showOpenLink: "false" hides the "Open Design" link below the design (default "true")
 
   More Information: 
   Learn more about embedding Meshery designs at:
@@ -43,7 +44,7 @@
 -->
 {{ $size := .Get "size" | default "full" }}
 {{ $style := .Get "style" }}
-{{ $showOpenLink := .Get "showOpenLink" | default "true" }}
+{{ $showOpenLink := ne (lower (.Get "showOpenLink")) "false" }}
 
 <style>
 .meshery-embed-container {
@@ -87,9 +88,11 @@
     {{- end -}}
 ></div>
 
+{{ if $showOpenLink }}
 <a href="{{ $designLink }}" target="_blank" rel="noopener noreferrer">
   Open Design
 </a>
+{{ end }}
 
 </div>
 
