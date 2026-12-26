@@ -11,6 +11,7 @@ on:
       - 'i18n/**'
       - 'layouts/**'
       - 'static/**'
+      - 'tests/**'
       - '**.md'
       - '**.go'
       - 'hugo.yaml'
@@ -116,6 +117,10 @@ jobs:
       - name: Check archetypes
         if: github.event.action != 'closed'
         run: npm run test:archetypes
+
+      - name: Check shortcodes
+        if: github.event.action != 'closed'
+        run: npm run test:shortcodes
 
       # preview/ wraps pr/ and public/ so the upload has a single path. With multiple paths,
       # upload-artifact roots at their common ancestor, so on closed events (no public/)
