@@ -27,24 +27,50 @@ jobs:
           token: ${{ secrets.GH_ACCESS_TOKEN }}
           ref: master
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: 'go.mod'
           cache: false
 
-      - name: Install dependencies
-        run: make setup
+      # Hugo comes from the dependent repo's lockfile, verified against the release checksums.
+      # academy-build has no package-lock.json, so its exact pin in package.json is used instead.
+      # No npm or make: hugo mod get needs only Hugo and Go, and runs none of the repo's scripts.
+      - name: Install Hugo
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ]; then
+            source=package-lock.json
+            version="$(jq -r '.packages["node_modules/hugo-extended"].version // ""' package-lock.json)"
+          else
+            source=package.json
+            version="$(jq -r '.devDependencies["hugo-extended"] // ""' package.json)"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::${source} has no exact hugo-extended version: '${version}'"
+            exit 1
+          fi
+          archive="hugo_extended_${version}_linux-amd64.tar.gz"
+          checksums="hugo_${version}_checksums.txt"
+          release="https://github.com/gohugoio/hugo/releases/download/v${version}"
+          mkdir -p "${RUNNER_TEMP}/hugo/bin"
+          cd "${RUNNER_TEMP}/hugo"
+          curl -fsSL --retry 3 -o "$archive" "${release}/${archive}"
+          curl -fsSL --retry 3 -o "$checksums" "${release}/${checksums}"
+          expected="$(awk -v f="$archive" '$2 == f' "$checksums")"
+          if [ "$(printf '%s\n' "$expected" | grep -c .)" -ne 1 ]; then
+            echo "::error::${checksums} has no single entry for ${archive}"
+            exit 1
+          fi
+          printf '%s\n' "$expected" | sha256sum -c -
+          tar -xzf "$archive" -C bin hugo
+          echo "${RUNNER_TEMP}/hugo/bin" >> "$GITHUB_PATH"
 
       - name: Update dependency in go.mod
         id: bump
         run: |
-          make theme-update
+          hugo version
+          hugo mod get github.com/layer5io/academy-theme
           version=$(go list -m -f '{{.Version}}' github.com/layer5io/academy-theme)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
