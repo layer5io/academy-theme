@@ -113,6 +113,10 @@ jobs:
         if: github.event.action != 'closed'
         run: npm run test:quiz
 
+      - name: Check archetypes
+        if: github.event.action != 'closed'
+        run: npm run test:archetypes
+
       - name: Check image paths
         if: github.event.action != 'closed'
         run: npm run test:images

@@ -1,4 +1,4 @@
-// Builds the quizzes in ./content with this theme and checks the generated index.json files.
+// Builds the quizzes and labs in ./content with this theme and checks the generated index.json and index.html files.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -20,7 +20,8 @@ before(() => {
 
 after(() => rmSync(site, { recursive: true, force: true }));
 
-const readQuiz = (name) => JSON.parse(readFileSync(join(site, "courses/org/course", name, "index.json"), "utf8"));
+const read = (...path) => readFileSync(join(site, ...path), "utf8");
+const readQuiz = (name) => JSON.parse(read("courses/org/course", name, "index.json"));
 
 // Text of the option that correctAnswer points to.
 const answerText = ({ options, correctAnswer }) => options.find(({ id }) => id === correctAnswer)?.text;
@@ -60,4 +61,28 @@ test("unset and blank values use the defaults", () => {
   assert.equal(quiz.maxAttempts, 2);
   assert.deepEqual([unset.text, unset.explanation, unset.correctAnswer], ["", "", ""]);
   assert.deepEqual([blank.text, blank.explanation, blank.correctAnswer], ["", "", "x"]);
+});
+
+test("exam/_index.md is built as a quiz", () => {
+  const exam = JSON.parse(read("challenges/org/challenge/exam/index.json"));
+
+  assert.equal(exam.type, "test");
+  assert.deepEqual(exam.questions.map((question) => question.correctAnswer), ["_index.md"]);
+  assert.match(read("challenges/org/challenge/exam/index.html"), /id="quiz-form"/);
+});
+
+test("lab/_index.md is built as a lab", () => {
+  const lab = JSON.parse(read("challenges/org/challenge/lab/index.json"));
+  const html = read("challenges/org/challenge/lab/index.html");
+
+  assert.equal(lab.type, "lab");
+  assert.equal(lab.starterCatalogLink, "https://cloud.layer5.io/catalog/starter");
+  assert.match(html, /Start Your Lab/);
+  assert.match(html, /Read this before you start\./);
+});
+
+test("lab/_index.md still lists the pages in its folder", () => {
+  const [, list] = read("challenges/org/challenge/lab/index.html").split('class="section-index"');
+
+  assert.match(list, /href="[^"]*\/lab\/step\/"[^>]*>First step</);
 });
