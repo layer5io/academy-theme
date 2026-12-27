@@ -161,7 +161,11 @@ test("mismatched frontmatter totalMarks or total_marks fails the build", () => {
 });
 
 test("unsupported question type fails the build", () => {
-  for (const badType of ["singe-answer", "multiple-answer"]) {
+  for (const [badType, normalized] of [
+    ["singe-answer", "singe-answer"],
+    ["multiple-answer", "multiple-answer"],
+    ["  singe_answer  ", "singe-answer"],
+  ]) {
     assert.throws(
       () =>
         buildIsolatedQuiz({
@@ -169,7 +173,10 @@ test("unsupported question type fails the build", () => {
           type: "test",
           questions: [{ id: "q1", text: "Q1", type: badType, marks: 1, correctAnswer: "a" }],
         }),
-      (err) => new RegExp(`has unsupported type '${badType}'`).test(err.stderr || err.message)
+      (err) =>
+        new RegExp(
+          `has unsupported type '${badType}' \\(normalized: '${normalized}'\\)`
+        ).test(err.stderr || err.message)
     );
   }
 });

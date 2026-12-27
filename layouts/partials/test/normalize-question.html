@@ -6,7 +6,7 @@
 {{- $questionType := trim (lower (replace (printf "%v" (or $question.type "single-answer")) "_" "-")) " \n\r\t" -}}
 {{- $supportedTypes := slice "single-answer" "multiple-answers" "short-answer" -}}
 {{- if not (in $supportedTypes $questionType) -}}
-  {{- errorf "Question %d (id: %s) has unsupported type '%v'. Supported types are: single-answer, multiple-answers, short-answer. [ %s ]" (add $index 1) $questionKey $question.type $quizFilePath -}}
+  {{- errorf "Question %d (id: %s) has unsupported type '%v' (normalized: '%s'). Supported types are: single-answer, multiple-answers, short-answer. [ %s ]" (add $index 1) $questionKey $question.type $questionType $quizFilePath -}}
 {{- end -}}
 {{- $options := slice -}}
 {{- $correctOptionIds := slice -}}
