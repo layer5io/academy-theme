@@ -7,9 +7,12 @@ category: "Programming Languages" # Category of the test
 tags: ["golang", "basics", "syntax", "fundamentals"] # Tags for the test, useful for search and categorization
 type: "test" # Type of the content, in this case, a test ( required for the test to be recognized by the system )
 final: true # Indicates that this test is the final exam and must be completed to complete the course , module or section
+# Optional: numberOfQuestions (or number_of_questions) partitions `questions` into equal-sized randomized sets; every set must sum to the same total marks.
+# Optional: totalMarks (or total_marks) must match the computed per-set total marks if specified.
 
 questions:
   # IDs can stay short slugs in front matter; academy-theme derives stable UUIDs in emitted quiz JSON.
+  # Supported question types: "single-answer", "multiple-answers", "short-answer".
   # Multiple Choice Question (Single Answer)
   # NOTE: The 'marks' field must be a positive number (greater than 0). Negative or zero values will cause a build error.
   - id: "q1"
