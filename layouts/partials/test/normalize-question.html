@@ -3,7 +3,7 @@
 {{- $quizFilePath := printf "%v" .filePath -}}
 {{- $questionKey := trim (printf "%v" (or $question.id (printf "question-%d" (add $index 1)))) " \n\r\t" -}}
 {{- $questionScope := printf "%s#question:%s" $quizFilePath $questionKey -}}
-{{- $questionType := trim (lower (replace (printf "%v" (or $question.type "single-answer")) "_" "-")) " \n\r\t" -}}
+{{- $questionType := partial "test/normalize-question-type.html" $question.type -}}
 {{- $supportedTypes := slice "single-answer" "multiple-answers" "short-answer" -}}
 {{- if not (in $supportedTypes $questionType) -}}
   {{- errorf "Question %d (id: %s) has unsupported type '%v' (normalized: '%s'). Supported types are: single-answer, multiple-answers, short-answer. [ %s ]" (add $index 1) $questionKey $question.type $questionType $quizFilePath -}}

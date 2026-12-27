@@ -1,0 +1,2 @@
+{{- $rawType := partial "test/first-set.html" (slice . "single-answer") -}}
+{{- return (trim (lower (replace (printf "%v" $rawType) "_" "-")) " \n\r\t") -}}

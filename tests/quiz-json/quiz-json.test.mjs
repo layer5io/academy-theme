@@ -101,14 +101,17 @@ const buildIsolatedQuiz = (frontMatter) => {
       encoding: "utf8",
       stdio: "pipe",
     });
-    return JSON.parse(readFileSync(join(destDir, "courses/org/course/quiz/index.json"), "utf8"));
+    return {
+      quiz: JSON.parse(readFileSync(join(destDir, "courses/org/course/quiz/index.json"), "utf8")),
+      html: readFileSync(join(destDir, "courses/org/course/quiz/index.html"), "utf8"),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 };
 
 test("multi-set quiz with matching set marks, totalMarks/total_marks, and underscore types builds", () => {
-  const quiz = buildIsolatedQuiz({
+  const { quiz, html } = buildIsolatedQuiz({
     title: "Valid Guardrails",
     type: "test",
     numberOfQuestions: 2,
@@ -124,6 +127,9 @@ test("multi-set quiz with matching set marks, totalMarks/total_marks, and unders
   assert.equal(quiz.totalMarks, 5);
   assert.equal(quiz.totalQuestionSets, 2);
   assert.deepEqual(quiz.questions.map((q) => q.type), ["single-answer", "short-answer", "multiple-answers", "short-answer"]);
+  assert.match(html, /type="radio" name="selected_option_ids_q1"/);
+  assert.match(html, /type="checkbox" name="selected_option_ids_q3"/);
+  assert.match(html, /type="text" name="answer_text_q2"/);
 });
 
 test("mismatched marks across question sets fails the build", () => {
@@ -141,6 +147,24 @@ test("mismatched marks across question sets fails the build", () => {
         ],
       }),
     (err) => /Question set 2 has total marks 5, which does not match set 1 total marks 4/.test(err.stderr || err.message)
+  );
+});
+
+test("emitted integer-truncated marks must match across sets", () => {
+  assert.throws(
+    () =>
+      buildIsolatedQuiz({
+        title: "Fractional Truncated Mismatch",
+        type: "test",
+        numberOfQuestions: 2,
+        questions: [
+          { id: "q1", text: "Q1", type: "short-answer", marks: 0.5, correctAnswer: "a" },
+          { id: "q2", text: "Q2", type: "short-answer", marks: 2.5, correctAnswer: "b" },
+          { id: "q3", text: "Q3", type: "short-answer", marks: 1, correctAnswer: "c" },
+          { id: "q4", text: "Q4", type: "short-answer", marks: 2, correctAnswer: "d" },
+        ],
+      }),
+    (err) => /Question set 2 has total marks 3, which does not match set 1 total marks 2/.test(err.stderr || err.message)
   );
 });
 
@@ -165,6 +189,8 @@ test("unsupported question type fails the build", () => {
     ["singe-answer", "singe-answer"],
     ["multiple-answer", "multiple-answer"],
     ["  singe_answer  ", "singe-answer"],
+    [false, "false"],
+    [0, "0"],
   ]) {
     assert.throws(
       () =>
@@ -175,7 +201,7 @@ test("unsupported question type fails the build", () => {
         }),
       (err) =>
         new RegExp(
-          `has unsupported type '${badType}' \\(normalized: '${normalized}'\\)`
+          `has unsupported type '${String(badType)}' \\(normalized: '${normalized}'\\)`
         ).test(err.stderr || err.message)
     );
   }

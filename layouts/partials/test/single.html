@@ -49,11 +49,11 @@
   {{- $setQuestions := first $totalQuestionsPerSet (after $offset $rawQuestions) -}}
   {{- $setTotal := 0 -}}
   {{- range $setQuestions -}}
-    {{- $setTotal = add $setTotal (or .marks 0) -}}
+    {{- $setTotal = add $setTotal (int (or .marks 0)) -}}
   {{- end -}}
   {{- if eq $setIndex 0 -}}
     {{- $total = $setTotal -}}
-  {{- else if ne (float $setTotal) (float $total) -}}
+  {{- else if ne $setTotal $total -}}
     {{- errorf "Question set %d has total marks %v, which does not match set 1 total marks %v. All question sets must have equal total marks. [ %s ]" (add $setIndex 1) $setTotal $total $.File.Path -}}
   {{- end -}}
 {{- end -}}
