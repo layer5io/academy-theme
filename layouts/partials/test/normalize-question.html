@@ -3,7 +3,11 @@
 {{- $quizFilePath := printf "%v" .filePath -}}
 {{- $questionKey := trim (printf "%v" (or $question.id (printf "question-%d" (add $index 1)))) " \n\r\t" -}}
 {{- $questionScope := printf "%s#question:%s" $quizFilePath $questionKey -}}
-{{- $questionType := lower (replace (printf "%v" (or $question.type "single-answer")) "_" "-") -}}
+{{- $questionType := trim (lower (replace (printf "%v" (or $question.type "single-answer")) "_" "-")) " \n\r\t" -}}
+{{- $supportedTypes := slice "single-answer" "multiple-answers" "short-answer" -}}
+{{- if not (in $supportedTypes $questionType) -}}
+  {{- errorf "Question %d (id: %s) has unsupported type '%v'. Supported types are: single-answer, multiple-answers, short-answer. [ %s ]" (add $index 1) $questionKey $question.type $quizFilePath -}}
+{{- end -}}
 {{- $options := slice -}}
 {{- $correctOptionIds := slice -}}
 {{- $optionIdMap := dict -}}

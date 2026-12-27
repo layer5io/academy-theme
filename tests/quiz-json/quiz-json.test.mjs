@@ -1,7 +1,7 @@
 // Builds the quizzes and labs in ./content with this theme and checks the generated index.json and index.html files.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -85,4 +85,91 @@ test("lab/_index.md still lists the pages in its folder", () => {
   const [, list] = read("challenges/org/challenge/lab/index.html").split('class="section-index"');
 
   assert.match(list, /href="[^"]*\/lab\/step\/"[^>]*>First step</);
+});
+
+const buildIsolatedQuiz = (frontMatter) => {
+  const dir = mkdtempSync(join(tmpdir(), "quiz-guardrail-"));
+  const contentDir = join(dir, "content");
+  const courseDir = join(contentDir, "courses/org/course");
+  const destDir = join(dir, "public");
+  try {
+    mkdirSync(courseDir, { recursive: true });
+    writeFileSync(join(courseDir, "_index.md"), '---\ntitle: "Course"\ntype: "course"\n---\n');
+    writeFileSync(join(courseDir, "quiz.md"), `---\n${JSON.stringify(frontMatter)}\n---\n`);
+    execFileSync("hugo", ["-e", "dev", "--logLevel", "error", "--contentDir", contentDir, "--destination", destDir], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+    return JSON.parse(readFileSync(join(destDir, "courses/org/course/quiz/index.json"), "utf8"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("multi-set quiz with matching set marks, totalMarks/total_marks, and underscore types builds", () => {
+  const quiz = buildIsolatedQuiz({
+    title: "Valid Guardrails",
+    type: "test",
+    numberOfQuestions: 2,
+    total_marks: 5,
+    questions: [
+      { id: "q1", text: "Q1", type: "single_answer", marks: 2, correctAnswer: "a", options: [{ id: "a", text: "A", isCorrect: true }] },
+      { id: "q2", text: "Q2", type: "short_answer", marks: 3, correctAnswer: "ans" },
+      { id: "q3", text: "Q3", type: "multiple_answers", marks: 4, options: [{ id: "a", text: "A", isCorrect: true }] },
+      { id: "q4", text: "Q4", type: "short-answer", marks: 1, correctAnswer: "ans" },
+    ],
+  });
+
+  assert.equal(quiz.totalMarks, 5);
+  assert.equal(quiz.totalQuestionSets, 2);
+  assert.deepEqual(quiz.questions.map((q) => q.type), ["single-answer", "short-answer", "multiple-answers", "short-answer"]);
+});
+
+test("mismatched marks across question sets fails the build", () => {
+  assert.throws(
+    () =>
+      buildIsolatedQuiz({
+        title: "Mismatched Sets",
+        type: "test",
+        numberOfQuestions: 2,
+        questions: [
+          { id: "q1", text: "Q1", type: "short-answer", marks: 2, correctAnswer: "a" },
+          { id: "q2", text: "Q2", type: "short-answer", marks: 2, correctAnswer: "b" },
+          { id: "q3", text: "Q3", type: "short-answer", marks: 2, correctAnswer: "c" },
+          { id: "q4", text: "Q4", type: "short-answer", marks: 3, correctAnswer: "d" },
+        ],
+      }),
+    (err) => /Question set 2 has total marks 5, which does not match set 1 total marks 4/.test(err.stderr || err.message)
+  );
+});
+
+test("mismatched frontmatter totalMarks or total_marks fails the build", () => {
+  for (const key of ["totalMarks", "total_marks"]) {
+    assert.throws(
+      () =>
+        buildIsolatedQuiz({
+          title: "Mismatched Total",
+          type: "test",
+          numberOfQuestions: 1,
+          [key]: 0,
+          questions: [{ id: "q1", text: "Q1", type: "short-answer", marks: 2, correctAnswer: "a" }],
+        }),
+      (err) => /Frontmatter totalMarks\/total_marks \(0\) does not match computed question set total marks \(2\)/.test(err.stderr || err.message)
+    );
+  }
+});
+
+test("unsupported question type fails the build", () => {
+  for (const badType of ["singe-answer", "multiple-answer"]) {
+    assert.throws(
+      () =>
+        buildIsolatedQuiz({
+          title: "Bad Type",
+          type: "test",
+          questions: [{ id: "q1", text: "Q1", type: badType, marks: 1, correctAnswer: "a" }],
+        }),
+      (err) => new RegExp(`has unsupported type '${badType}'`).test(err.stderr || err.message)
+    );
+  }
 });
