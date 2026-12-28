@@ -68,6 +68,7 @@ for (const [slug, [params, on]] of Object.entries(embed)) {
     const page = readPage(slug);
     assert.ok(page.includes('id="embedded-design-1"'), "the design is embedded");
     assert.ok(page.includes('class="meshery-embed-wrapper"'), "the embed wrapper class is present");
+    assert.ok(!page.includes(".meshery-embed-container {"), "inline embed style block is not emitted");
     assert.equal(page.includes("/catalog/content/design/1"), on, "Open Design link");
     assert.equal(page.includes('class="meshery-embed-open-link"'), on, "Open Design button class");
   });
