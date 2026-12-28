@@ -40,33 +40,11 @@
 
 <!-- 
   Retrieve the size for the embedding container.
-  If not provided, "full" is used as default.
+  If not provided, "full" is used to default.
 -->
 {{ $size := .Get "size" | default "full" }}
 {{ $style := .Get "style" }}
 {{ $showOpenLink := ne (lower (.Get "showOpenLink")) "false" }}
-
-<style>
-.meshery-embed-container {
-  border: 1px solid #eee;
-  border-radius: 4px;
-  margin: 1rem auto;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-}
-.meshery-embed-container.full {
-  width: 80%;
-  height: 30rem;
-}
-.meshery-embed-container.half {
-  width: 50%;
-  height: 25rem;
-}
-.meshery-embed-container .cy-container {
-  width: 100%;
-  height: 100%;
-}
-
-</style>
 
 <!-- 
   Embedding Container: 
@@ -78,7 +56,7 @@
       - Width: 100% (responsive to container width)
       - Border: 1px solid #eee (light border for visibility)
 -->
-<div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+<div class="meshery-embed-wrapper">
 <div
     id="{{ $id }}"
     {{- if $style -}}
@@ -89,8 +67,13 @@
 ></div>
 
 {{ if $showOpenLink }}
-<a href="{{ $designLink }}" target="_blank" rel="noopener noreferrer">
-  Open Design
+<a class="meshery-embed-open-link" href="{{ $designLink }}" target="_blank" rel="noopener noreferrer">
+  <span>Open Design</span>
+  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3" />
+    <path d="M9.5 2.5h4v4" />
+    <path d="M13.5 2.5L7 9" />
+  </svg>
 </a>
 {{ end }}
 
