@@ -39,14 +39,77 @@
     }
   }
   
+  .meshery-embed-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+  }
+
   .meshery-embed-container {
     border: 1px solid $casper;
     border-radius: 0.375rem;
-    margin-top: 1rem;
+    margin: 0 auto;
     box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-  
+
     &.full {
-      width: 100%;
+      width: 80%;
       height: 30rem;
+    }
+
+    &.half {
+      width: 50%;
+      height: 25rem;
+
+      @media (max-width: 768px) {
+        width: 100%;
+      }
+    }
+
+    .cy-container {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  .meshery-embed-open-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.25rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: $primary;
+    background-color: transparent;
+    border: 1px solid $primary;
+    border-radius: 0.375rem;
+    text-decoration: none;
+    transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out,
+      box-shadow 0.2s ease-in-out, transform 0.15s ease-in-out;
+
+    svg {
+      width: 0.95em;
+      height: 0.95em;
+      flex-shrink: 0;
+    }
+
+    &:hover {
+      color: #ffffff;
+      background-color: $primary;
+      text-decoration: none;
+      box-shadow: 0 0.25rem 0.75rem rgba($primary, 0.25);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: 2px;
+    }
+
+    &:active {
+      transform: translateY(0);
     }
   }

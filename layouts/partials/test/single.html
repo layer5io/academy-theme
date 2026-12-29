@@ -44,9 +44,24 @@
 {{- $numberOfQuestionSets := div (len $rawQuestions) $totalQuestionsPerSet -}}
 
 {{- $total := 0 -}}
-{{- range first $totalQuestionsPerSet $rawQuestions -}}
-  {{- $total = add $total (or .marks 0) }}
-{{- end }}
+{{- range $setIndex := seq 0 (sub $numberOfQuestionSets 1) -}}
+  {{- $offset := mul $setIndex $totalQuestionsPerSet -}}
+  {{- $setQuestions := first $totalQuestionsPerSet (after $offset $rawQuestions) -}}
+  {{- $setTotal := 0 -}}
+  {{- range $setQuestions -}}
+    {{- $setTotal = add $setTotal (int (or .marks 0)) -}}
+  {{- end -}}
+  {{- if eq $setIndex 0 -}}
+    {{- $total = $setTotal -}}
+  {{- else if ne $setTotal $total -}}
+    {{- errorf "Question set %d has total marks %v, which does not match set 1 total marks %v. All question sets must have equal total marks. [ %s ]" (add $setIndex 1) $setTotal $total $.File.Path -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $declaredTotalMarks := partial "test/first-set.html" (slice $p.totalMarks $p.total_marks) -}}
+{{- if and (ne $declaredTotalMarks "") (ne (float $declaredTotalMarks) (float $total)) -}}
+  {{- errorf "Frontmatter totalMarks/total_marks (%v) does not match computed question set total marks (%v). [ %s ]" $declaredTotalMarks $total $.File.Path -}}
+{{- end -}}
 
 {{- $defaultMaxAttempts := cond (gt $numberOfQuestionSets 1) $numberOfQuestionSets 0 -}}
 {{- $maxAttempts := int (partial "test/first-set.html" (slice $p.maxAttempts $p.max_attempts $defaultMaxAttempts)) -}}
