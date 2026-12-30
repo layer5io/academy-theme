@@ -20,6 +20,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'postcss.config.js'
+      - 'Makefile'
+      - '.github/build/**'
       - '.github/workflows/build-docs-preview.yml'
       - '.github/workflows/deploy-docs-preview.yml'
       - '.github/workflows/cleanup-docs-preview.yml'
