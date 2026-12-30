@@ -20,6 +20,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'postcss.config.js'
+      - 'Makefile'
+      - '.github/build/**'
       - '.github/workflows/build-docs-preview.yml'
       - '.github/workflows/deploy-docs-preview.yml'
       - '.github/workflows/cleanup-docs-preview.yml'
@@ -91,12 +93,7 @@ jobs:
 
       - name: Install dependencies
         if: github.event.action != 'closed'
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: make setup
 
       - name: Build PR preview
         if: github.event.action != 'closed'
@@ -104,7 +101,7 @@ jobs:
           HUGO_PREVIEW: "true"
           DEPLOY_PRIME_URL: "/${{ github.event.repository.name }}/pr-preview/pr-${{ github.event.pull_request.number }}/"
         run: |
-          npm run build:preview
+          make build-preview
           cat > public/robots.txt <<'ROBOTS'
           User-agent: *
           Disallow: /
