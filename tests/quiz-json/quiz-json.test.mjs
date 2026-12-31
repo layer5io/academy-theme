@@ -81,8 +81,8 @@ test("lab/_index.md is built as a lab", () => {
   assert.match(html, /Read this before you start\./);
 });
 
-test("empty and incomplete embeds do not create lab cards", () => {
-  for (const name of ["empty", "partial"]) {
+test("omitted, empty, and incomplete embeds do not create lab cards", () => {
+  for (const name of ["omitted", "empty", "partial"]) {
     const html = read("challenges/org/challenge", name, "index.html");
     assert.equal(html.includes('class="lab-action-card"'), false, name);
   }
