@@ -19,21 +19,23 @@
     {{ . | markdownify }}
   {{ end }}
 
-  {{ if $p.starter_catalog_link }}
+  {{ $starterEmbed := $p.starter_embed_link }}
+  {{ $hasStarterEmbed := and $starterEmbed.src $starterEmbed.id }}
+  {{ if or $p.starter_catalog_link $hasStarterEmbed }}
     <div class="lab-action-card">
       <div class="lab-action-header">
         <h2>Start Your Lab</h2>
       </div>
       <p>Get started with a pre-configured template in Kanvas.</p>
-      <a href="{{ $p.starter_catalog_link }}" target="_blank" class="lab-action-btn primary mb-4">
-        Clone and Start Lab
-      </a>
-      
-      {{ with $p.starter_embed_link }}
-        {{ if and .src .id }}
-          <div id="{{ .id }}" class="meshery-embed-container full"></div>
-          <script src="{{ .src }}" type="module"></script>
-        {{ end }}
+      {{ if $p.starter_catalog_link }}
+        <a href="{{ $p.starter_catalog_link }}" target="_blank" class="lab-action-btn primary mb-4">
+          Clone and Start Lab
+        </a>
+      {{ end }}
+
+      {{ if $hasStarterEmbed }}
+        <div id="{{ $starterEmbed.id }}" class="meshery-embed-container full"></div>
+        <script src="{{ $starterEmbed.src }}" type="module"></script>
       {{ end }}
     </div>
   {{ end }}
@@ -42,7 +44,9 @@
 
   {{ if .IsSection }}{{ partial "section-index.html" . }}{{ end }}
 
-  {{ if or $p.answer_embed_link $p.answer_catalog_link }}
+  {{ $answerEmbed := $p.answer_embed_link }}
+  {{ $hasAnswerEmbed := and $answerEmbed.src $answerEmbed.id }}
+  {{ if or $p.answer_catalog_link $hasAnswerEmbed }}
     <div class="lab-action-card">
       <div class="lab-action-header">
         <h2>Check Your Work</h2>
@@ -55,11 +59,9 @@
         </a>
       {{ end }}
 
-      {{ with $p.answer_embed_link }}
-        {{ if and .src .id }}
-          <div id="{{ .id }}" class="meshery-embed-container full"></div>
-          <script src="{{ .src }}" type="module"></script>
-        {{ end }}
+      {{ if $hasAnswerEmbed }}
+        <div id="{{ $answerEmbed.id }}" class="meshery-embed-container full"></div>
+        <script src="{{ $answerEmbed.src }}" type="module"></script>
       {{ end }}
     </div>
   {{ end }}
