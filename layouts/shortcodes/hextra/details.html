@@ -8,7 +8,7 @@
 */ -}}
 
 {{- $title := .Get "title" | default "" -}}
-{{- $closed := eq (.Get "closed") "true" | default false -}}
+{{- $closed := eq (lower (.Get "closed")) "true" | default false -}}
 
 <details class="hextra-details card mb-3 mt-3" {{ if not $closed }}open{{ end }}>
   <summary class="card-header d-flex align-items-center fw-bold" role="button" style="cursor: pointer; list-style: none;">
