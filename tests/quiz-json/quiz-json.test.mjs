@@ -81,6 +81,22 @@ test("lab/_index.md is built as a lab", () => {
   assert.match(html, /Read this before you start\./);
 });
 
+test("omitted, empty, and incomplete embeds do not create lab cards", () => {
+  for (const name of ["omitted", "empty", "partial"]) {
+    const html = read("challenges/org/challenge", name, "index.html");
+    assert.equal(html.includes('class="lab-action-card"'), false, name);
+  }
+});
+
+test("embed-only labs show both designs without catalog buttons", () => {
+  const html = read("challenges/org/challenge/embedded/index.html");
+  for (const design of ["starter", "answer"]) {
+    assert.ok(html.includes('id="' + design + '-design"'), design + " embed missing");
+    assert.ok(html.includes('src="./' + design + '.js"'));
+  }
+  assert.ok(!html.includes("lab-action-btn"));
+});
+
 test("lab/_index.md still lists the pages in its folder", () => {
   const [, list] = read("challenges/org/challenge/lab/index.html").split('class="section-index"');
 

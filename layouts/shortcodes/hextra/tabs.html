@@ -80,24 +80,36 @@
     {{- .Page.Store.Set "hextraTabSyncLoaded" true -}}
 <script>
 (function(){
+  function showTab(el){
+    if(el&&typeof bootstrap!=='undefined'&&bootstrap.Tab)new bootstrap.Tab(el).show();
+  }
   function syncTabs(btn){
     var nav=btn.closest('[data-hextra-tab-group]');
     if(!nav)return;
     var grp=nav.dataset.hextraTabGroup,idx=Array.from(nav.querySelectorAll('[data-bs-toggle="tab"]')).indexOf(btn);
-    localStorage.setItem('hextra-tab-'+encodeURIComponent(grp),idx);
-    document.querySelectorAll('[data-hextra-tab-group="'+grp+'"]').forEach(function(n){
-      if(n===nav)return;
+    if(idx<0)return;
+    try{localStorage.setItem('hextra-tab-'+encodeURIComponent(grp),idx);}catch(e){}
+    document.querySelectorAll('[data-hextra-tab-group]').forEach(function(n){
+      if(n===nav||n.dataset.hextraTabGroup!==grp)return;
       var t=n.querySelectorAll('[data-bs-toggle="tab"]');
-      if(t[idx])new bootstrap.Tab(t[idx]).show();
+      showTab(t[idx]);
     });
   }
-  document.querySelectorAll('[data-hextra-tab-group]').forEach(function(nav){
-    var k=encodeURIComponent(nav.dataset.hextraTabGroup),s=localStorage.getItem('hextra-tab-'+k);
-    if(s!==null){var t=nav.querySelectorAll('[data-bs-toggle="tab"]');if(t[+s])new bootstrap.Tab(t[+s]).show();}
-  });
-  document.querySelectorAll('[data-hextra-tab-group] [data-bs-toggle="tab"]').forEach(function(b){
-    b.addEventListener('shown.bs.tab',function(){syncTabs(b);});
-  });
+  function init(){
+    document.querySelectorAll('[data-hextra-tab-group]').forEach(function(nav){
+      var k=encodeURIComponent(nav.dataset.hextraTabGroup),s=null;
+      try{s=localStorage.getItem('hextra-tab-'+k);}catch(e){}
+      if(s!==null&&s!==''){var t=nav.querySelectorAll('[data-bs-toggle="tab"]');showTab(t[+s]);}
+    });
+    document.querySelectorAll('[data-hextra-tab-group] [data-bs-toggle="tab"]').forEach(function(b){
+      b.addEventListener('shown.bs.tab',function(){syncTabs(b);});
+    });
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',init);
+  }else{
+    init();
+  }
 })();
 </script>
   {{- end -}}
