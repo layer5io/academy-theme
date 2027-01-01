@@ -37,13 +37,13 @@ describe("a page created from the archetype builds", { concurrency: true }, () =
       const page = sections[kind] ?? `${course}/${kind}`;
       mkdirSync(content, { recursive: true });
 
-      // Labs and tests need a course, and an optional test cannot be the only test in it.
+      // Labs and tests need a course. An optional test cannot be the only test in it, and only one test can be final.
       if (!sections[kind]) {
         writePage(join(content, course, "_index.md"), { title: "Course", type: "course" });
         writePage(join(content, course, "exam.md"), {
           title: "Exam",
           type: "test",
-          final: true,
+          final: kind !== "final-test",
           questions: [{ id: "q1", text: "Question", type: "short-answer", marks: 1, correctAnswer: "a" }],
         });
       }
