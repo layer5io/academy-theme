@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -221,4 +221,140 @@ test("unsupported question type fails the build", () => {
         ).test(err.stderr || err.message)
     );
   }
+});
+
+const buildIsolatedCourse = (files, jsonPaths = []) => {
+  const dir = mkdtempSync(join(tmpdir(), "course-final-"));
+  const contentDir = join(dir, "content");
+  const courseDir = join(contentDir, "courses/org/course");
+  const destDir = join(dir, "public");
+  try {
+    mkdirSync(courseDir, { recursive: true });
+    writeFileSync(join(courseDir, "_index.md"), '---\ntitle: "Course"\ntype: "course"\n---\n');
+    for (const [relPath, frontMatter] of Object.entries(files)) {
+      const fullPath = join(courseDir, relPath);
+      mkdirSync(dirname(fullPath), { recursive: true });
+      writeFileSync(fullPath, `---\n${JSON.stringify(frontMatter)}\n---\n`);
+    }
+    execFileSync("hugo", ["-e", "dev", "--logLevel", "error", "--contentDir", contentDir, "--destination", destDir], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+    const outputs = {};
+    for (const relJsonPath of jsonPaths) {
+      outputs[relJsonPath] = JSON.parse(readFileSync(join(destDir, "courses/org/course", relJsonPath), "utf8"));
+    }
+    return outputs;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const minimalQuestion = [{ id: "q1", text: "Q1", type: "short-answer", marks: 1, correctAnswer: "a" }];
+
+test("single optional non-test child in a course is not treated as a final test", () => {
+  const outputs = buildIsolatedCourse(
+    {
+      "module-1/_index.md": {
+        title: "Optional Module",
+        type: "module",
+        isOptional: true,
+      },
+    },
+    ["../../index.json"]
+  );
+
+  const [mod] = outputs["../../index.json"].data[0].metadata.children;
+  assert.equal(mod.type, "module");
+  assert.deepEqual(mod.prerequisites, []);
+});
+
+test("final test is selected by File.Path order rather than title order", () => {
+  const outputs = buildIsolatedCourse(
+    {
+      "01-intro-quiz.md": {
+        title: "Zebra Quiz",
+        type: "test",
+        questions: minimalQuestion,
+      },
+      "02-final-exam.md": {
+        title: "Alpha Exam",
+        type: "test",
+        questions: minimalQuestion,
+      },
+    },
+    ["01-intro-quiz/index.json", "02-final-exam/index.json"]
+  );
+
+  const intro = outputs["01-intro-quiz/index.json"];
+  const finalExam = outputs["02-final-exam/index.json"];
+
+  assert.equal(intro.final, false);
+  assert.deepEqual(intro.prerequisites, []);
+  assert.equal(finalExam.final, true);
+  assert.deepEqual(finalExam.prerequisites.map((p) => p.title), ["Zebra Quiz"]);
+});
+
+test("optional earlier test by File.Path does not fail build when its title sorts last", () => {
+  const outputs = buildIsolatedCourse(
+    {
+      "01-intro-quiz.md": {
+        title: "Zebra Quiz",
+        type: "test",
+        isOptional: true,
+        questions: minimalQuestion,
+      },
+      "02-final-exam.md": {
+        title: "Alpha Exam",
+        type: "test",
+        questions: minimalQuestion,
+      },
+    },
+    ["01-intro-quiz/index.json", "02-final-exam/index.json"]
+  );
+
+  const intro = outputs["01-intro-quiz/index.json"];
+  const finalExam = outputs["02-final-exam/index.json"];
+
+  assert.equal(intro.final, false);
+  assert.equal(finalExam.final, true);
+  assert.deepEqual(finalExam.prerequisites, []);
+});
+
+test("explicit final flag overrides File.Path order and optional final test still fails", () => {
+  const outputs = buildIsolatedCourse(
+    {
+      "01-intro-quiz.md": {
+        title: "Intro Quiz",
+        type: "test",
+        final: true,
+        questions: minimalQuestion,
+      },
+      "02-extra-quiz.md": {
+        title: "Extra Quiz",
+        type: "test",
+        questions: minimalQuestion,
+      },
+    },
+    ["01-intro-quiz/index.json", "02-extra-quiz/index.json"]
+  );
+
+  assert.equal(outputs["01-intro-quiz/index.json"].final, true);
+  assert.deepEqual(outputs["01-intro-quiz/index.json"].prerequisites.map((p) => p.title), ["Extra Quiz"]);
+  assert.equal(outputs["02-extra-quiz/index.json"].final, false);
+  assert.deepEqual(outputs["02-extra-quiz/index.json"].prerequisites, []);
+
+  assert.throws(
+    () =>
+      buildIsolatedCourse({
+        "only-quiz.md": {
+          title: "Only Quiz",
+          type: "test",
+          isOptional: true,
+          questions: minimalQuestion,
+        },
+      }),
+    (err) => /Final test cannot be optional/.test(err.stderr || err.message)
+  );
 });
