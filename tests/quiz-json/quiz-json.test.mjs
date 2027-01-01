@@ -200,6 +200,42 @@ test("mismatched frontmatter totalMarks or total_marks fails the build", () => {
   }
 });
 
+test("explicit zero numberOfQuestions or number_of_questions fails the build", () => {
+  for (const key of ["numberOfQuestions", "number_of_questions"]) {
+    assert.throws(
+      () =>
+        buildIsolatedQuiz({
+          title: "Zero Questions Per Set",
+          type: "test",
+          [key]: 0,
+          questions: [
+            { id: "q1", text: "Q1", type: "short-answer", marks: 1, correctAnswer: "a" },
+            { id: "q2", text: "Q2", type: "short-answer", marks: 1, correctAnswer: "b" },
+          ],
+        }),
+      (err) => /numberOfQuestions\/number_of_questions must be greater than 0 for tests \(got 0\)/.test(err.stderr || err.message)
+    );
+  }
+});
+
+test("omitted or blank numberOfQuestions defaults to the full question bank", () => {
+  const questions = [
+    { id: "q1", text: "Q1", type: "short-answer", marks: 1, correctAnswer: "a" },
+    { id: "q2", text: "Q2", type: "short-answer", marks: 1, correctAnswer: "b" },
+  ];
+
+  for (const extra of [{}, { numberOfQuestions: "" }]) {
+    const { quiz } = buildIsolatedQuiz({
+      title: "Default Questions Per Set",
+      type: "test",
+      ...extra,
+      questions,
+    });
+    assert.equal(quiz.totalQuestions, 2);
+    assert.equal(quiz.totalQuestionSets, 1);
+  }
+});
+
 test("unsupported question type fails the build", () => {
   for (const [badType, normalized] of [
     ["singe-answer", "singe-answer"],
