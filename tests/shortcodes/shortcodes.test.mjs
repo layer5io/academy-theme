@@ -139,6 +139,53 @@ const runTabSyncLifecycle = (html, { initialStorage = {}, provideBootstrap = tru
   return { groups, storage, shown };
 };
 
+const extractAsciinemaPlayers = (html) => {
+  const players = [];
+  const divRe = /<div\b[^>]*\bclass="hextra-asciinema-player"[^>]*>/g;
+  for (const match of html.matchAll(divRe)) {
+    const tag = match[0];
+    const dataset = {};
+    for (const attr of tag.matchAll(/\bdata-([a-z-]+)=(?:"([^"]*)"|'([^']*)')/g)) {
+      const key = attr[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      dataset[key] = decodeHtmlAttr(attr[2] ?? attr[3] ?? "");
+    }
+    players.push({ dataset });
+  }
+  return players;
+};
+
+const runAsciinemaInit = (html) => {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => m[1])
+    .filter((code) => code.includes("AsciinemaPlayer.create"));
+  assert.equal(scripts.length, 1, "expected exactly one asciinema init script per page");
+  const players = extractAsciinemaPlayers(html);
+  assert.ok(players.length >= 1, "expected at least one asciinema player element");
+
+  const docListeners = {};
+  const created = [];
+  const sandbox = {
+    document: {
+      addEventListener(type, fn) {
+        (docListeners[type] ||= []).push(fn);
+      },
+      querySelectorAll(sel) {
+        return sel === ".hextra-asciinema-player" ? players : [];
+      },
+    },
+    AsciinemaPlayer: {
+      create(castFile, el, opts) {
+        created.push({ castFile, el, opts });
+      },
+    },
+    JSON,
+    parseFloat,
+  };
+  vm.runInNewContext(scripts[0], sandbox);
+  for (const fn of docListeners.DOMContentLoaded || []) fn();
+  return { players, created };
+};
+
 before(() => {
   tmp = mkdtempSync(join(tmpdir(), "shortcodes-"));
   for (const [slug, [params]] of Object.entries(video)) {
@@ -160,6 +207,18 @@ before(() => {
   ].join("\n");
   writePage("tabs-sync-on", syncedTabsBody, "tabs:\n  sync: true");
   writePage("tabs-sync-default", syncedTabsBody);
+  writePage("asciinema-default", '{{< hextra/asciinema file="demo.cast" >}}');
+  writePage("asciinema-markers-empty", '{{< hextra/asciinema file="demo.cast" markers="" >}}');
+  writePage("asciinema-markers-labeled", '{{< hextra/asciinema file="demo.cast" markers="1:Intro,5:Demo" >}}');
+  writePage("asciinema-markers-numeric", '{{< hextra/asciinema file="demo.cast" markers="1,5.5" >}}');
+  writePage(
+    "asciinema-markers-mixed-colon",
+    '{{< hextra/asciinema file="demo.cast" markers="1:Intro, 5, 10:Step 1: Setup" >}}',
+  );
+  writePage(
+    "asciinema-markers-quotes",
+    '{{< hextra/asciinema file="demo.cast" markers=`1:It\'s "live",2:Done` >}}',
+  );
   execFileSync("hugo", ["-e", "dev", "--logLevel", "error", "--contentDir", join(tmp, "content"), "--destination", join(tmp, "public")], {
     cwd: root,
     stdio: "inherit",
@@ -242,4 +301,48 @@ test("hextra/tabs still syncs groups when localStorage throws", () => {
   assert.deepEqual(shown, [groups[1].buttons[1].id]);
   groups[1].buttons[0].dispatch("shown.bs.tab");
   assert.deepEqual(shown, [groups[1].buttons[1].id, groups[0].buttons[0].id]);
+});
+
+test("hextra/asciinema omits data-markers when markers is omitted or empty", () => {
+  for (const slug of ["asciinema-default", "asciinema-markers-empty"]) {
+    const page = readPage(slug);
+    assert.ok(!page.includes("data-markers="), `${slug} should not emit data-markers`);
+    const { created } = runAsciinemaInit(page);
+    assert.equal(created.length, 1);
+    assert.equal(created[0].opts.markers, undefined);
+  }
+});
+
+test("hextra/asciinema serializes labeled markers as nested [time, label] pairs", () => {
+  const { created } = runAsciinemaInit(readPage("asciinema-markers-labeled"));
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].opts.markers, [
+    [1, "Intro"],
+    [5, "Demo"],
+  ]);
+});
+
+test("hextra/asciinema serializes standalone numeric markers", () => {
+  const { created } = runAsciinemaInit(readPage("asciinema-markers-numeric"));
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].opts.markers, [1, 5.5]);
+});
+
+test("hextra/asciinema preserves mixed markers and colons inside labels", () => {
+  const { created } = runAsciinemaInit(readPage("asciinema-markers-mixed-colon"));
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].opts.markers, [
+    [1, "Intro"],
+    5,
+    [10, "Step 1: Setup"],
+  ]);
+});
+
+test("hextra/asciinema preserves quotes inside marker labels", () => {
+  const { created } = runAsciinemaInit(readPage("asciinema-markers-quotes"));
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].opts.markers, [
+    [1, 'It\'s "live"'],
+    [2, "Done"],
+  ]);
 });

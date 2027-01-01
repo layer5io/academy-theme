@@ -58,19 +58,20 @@
   {{- $markerParts := slice -}}
   {{- range (split $markers ",") -}}
     {{- $item := trim . " " -}}
-    {{- $colonIndex := findRE ":" $item -}}
-    {{- if $colonIndex -}}
-      {{- $pair := split $item ":" -}}
-      {{- if ge (len $pair) 2 -}}
+    {{- if $item -}}
+      {{- if strings.Contains $item ":" -}}
+        {{- $pair := split $item ":" -}}
         {{- $time := float (trim (index $pair 0) " ") -}}
-        {{- $label := trim (index $pair 1) " " -}}
-        {{- $markerParts = $markerParts | append (slice $time $label) -}}
+        {{- $label := trim (delimit (after 1 $pair) ":") " " -}}
+        {{- $markerParts = $markerParts | append ((slice $time $label) | jsonify) -}}
+      {{- else -}}
+        {{- $markerParts = $markerParts | append ((float $item) | jsonify) -}}
       {{- end -}}
-    {{- else -}}
-      {{- $markerParts = $markerParts | append (float $item) -}}
     {{- end -}}
   {{- end -}}
-  {{- $markerConfig = $markerParts | jsonify -}}
+  {{- if $markerParts -}}
+    {{- $markerConfig = printf "[%s]" (delimit $markerParts ",") -}}
+  {{- end -}}
 {{- end -}}
 
 {{- /* Mark page as using asciinema for conditional script loading */ -}}
