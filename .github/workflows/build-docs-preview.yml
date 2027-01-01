@@ -119,6 +119,10 @@ jobs:
         if: github.event.action != 'closed'
         run: npm run test:shortcodes
 
+      - name: Check pager
+        if: github.event.action != 'closed'
+        run: npm run test:pager
+
       # preview/ wraps pr/ and public/ so the upload has a single path. With multiple paths,
       # upload-artifact roots at their common ancestor, so on closed events (no public/)
       # pr/ would become the root and downstream reads of pr/* would fail.
