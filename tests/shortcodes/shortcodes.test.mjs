@@ -31,32 +31,36 @@ const embed = {
   "embed-capitalised-false": ['showOpenLink="False"', false],
   "embed-unquoted-false": ["showOpenLink=false", false],
 };
-// Options that are off unless they are "true": how each one is written in a page, and how to see in the HTML that it is on.
+// Options that are off unless they are "true": how each one is written in a page, and how to see in the HTML that it is rendered and on.
 const openDetails = (page) => /<details class="[^"]*details[^"]*"[^>]*\sopen[\s>]/.test(page);
 const optIn = {
   "details open": {
     write: (params) => `{{< details summary="Title" ${params} >}}Text{{< /details >}}`,
+    isRendered: (page) => /<details class="details-shortcode"[\s\S]*?Text[\s\S]*?<\/details>/.test(page),
     isOn: openDetails,
   },
   "hextra/details closed": {
     write: (params) => `{{< hextra/details title="Title" ${params} >}}Text{{< /hextra/details >}}`,
+    isRendered: (page) => /<details class="hextra-details [\s\S]*?Text[\s\S]*?<\/details>/.test(page),
     isOn: (page) => !openDetails(page),
   },
   "hextra/tab selected": {
     write: (params) =>
       `{{< hextra/tabs >}}{{< hextra/tab name="One" >}}1{{< /hextra/tab >}}{{< hextra/tab name="Two" ${params} >}}2{{< /hextra/tab >}}{{< /hextra/tabs >}}`,
+    isRendered: (page) => /aria-selected="[^"]*"[^>]*>\s*Two\s*</.test(page),
     isOn: (page) => /aria-selected="true"[^>]*>\s*Two\s*</.test(page),
   },
   "swaggerui-api deepLinking": {
     write: (params) => `{{< swaggerui-api src="/openapi.json" ${params} >}}`,
+    isRendered: (page) => /deepLinking:\s*(true|false)\b/.test(page),
     isOn: (page) => /deepLinking:\s*true\b/.test(page),
   },
 };
-const optInValues = { "": false, '=""': false, '="true"': true, '="True"': true, "=true": true, '="false"': false, "=false": false };
-const optInCases = Object.entries(optIn).flatMap(([name, { write, isOn }], i) =>
+const optInValues = { "": false, '=""': false, '="true"': true, '="True"': true, '="TRUE"': true, "=true": true, '="false"': false, "=false": false };
+const optInCases = Object.entries(optIn).flatMap(([name, { write, isRendered, isOn }], i) =>
   Object.entries(optInValues).map(([value, on], j) => {
     const params = value && name.split(" ")[1] + value;
-    return { slug: `opt-in-${i}-${j}`, title: `${name.split(" ")[0]} ${params || "without options"}`, shortcode: write(params), isOn, on };
+    return { slug: `opt-in-${i}-${j}`, title: `${name.split(" ")[0]} ${params || "without options"}`, shortcode: write(params), isRendered, isOn, on };
   }),
 );
 
@@ -279,8 +283,12 @@ for (const [slug, [params, on]] of Object.entries(embed)) {
   });
 }
 
-for (const { slug, title, isOn, on } of optInCases) {
-  test(title, () => assert.equal(isOn(readPage(slug)), on));
+for (const { slug, title, isRendered, isOn, on } of optInCases) {
+  test(title, () => {
+    const page = readPage(slug);
+    assert.ok(isRendered(page), "the shortcode is rendered");
+    assert.equal(isOn(page), on);
+  });
 }
 
 test("hextra/tabs omits sync script and group attribute by default", () => {
