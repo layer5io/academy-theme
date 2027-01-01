@@ -32,6 +32,7 @@
     "test:archetypes": "node --test tests/archetypes/archetypes.test.mjs",
     "test:shortcodes": "node --test tests/shortcodes/shortcodes.test.mjs",
     "test:quiz": "node --test tests/quiz-json/quiz-json.test.mjs",
+    "test:images": "node --test tests/images/images.test.mjs",
     "test:pager": "node --test tests/pager/pager.test.mjs",
     "_lint:md": "markdownlint-cli2 \"content/**/*.md\"",
     "lint": "npm run _lint:md",

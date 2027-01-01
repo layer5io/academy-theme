@@ -7,7 +7,8 @@
   clicked image. -->
 <!-- attribution appreciated. github: zjeaton web: https://froglegs.co -->
 
+{{ $src := partial "page-file-url.html" (dict "page" .Page "path" .Destination) -}}
 <div class="md__image">
-  <img id="{{ first 6 (shuffle (seq 1 500)) }}" src="{{ .Destination | safeURL }}" onclick="openModal(this.id)" alt="{{ .Text }}" 
+  <img id="{{ first 6 (shuffle (seq 1 500)) }}" src="{{ $src | safeURL }}" onclick="openModal(this.id)" alt="{{ .Text }}" 
   class="md-image-responsive{{ with .Title }} {{ . }}{{ end }}" />
 </div>

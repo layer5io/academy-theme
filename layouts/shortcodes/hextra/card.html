@@ -44,6 +44,8 @@
   {{ else }}
     {{- if hasPrefix $image "/" -}}
       {{- $image = relURL (strings.TrimPrefix "/" $image) -}}
+    {{- else -}}
+      {{- $image = partial "page-file-url.html" (dict "page" $.Page "path" $image) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

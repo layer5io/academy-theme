@@ -119,6 +119,10 @@ jobs:
         if: github.event.action != 'closed'
         run: npm run test:shortcodes
 
+      - name: Check image paths
+        if: github.event.action != 'closed'
+        run: npm run test:images
+
       - name: Check pager
         if: github.event.action != 'closed'
         run: npm run test:pager
