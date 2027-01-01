@@ -31,6 +31,34 @@ const embed = {
   "embed-capitalised-false": ['showOpenLink="False"', false],
   "embed-unquoted-false": ["showOpenLink=false", false],
 };
+// Options that are off unless they are "true": how each one is written in a page, and how to see in the HTML that it is on.
+const openDetails = (page) => /<details class="[^"]*details[^"]*"[^>]*\sopen[\s>]/.test(page);
+const optIn = {
+  "details open": {
+    write: (params) => `{{< details summary="Title" ${params} >}}Text{{< /details >}}`,
+    isOn: openDetails,
+  },
+  "hextra/details closed": {
+    write: (params) => `{{< hextra/details title="Title" ${params} >}}Text{{< /hextra/details >}}`,
+    isOn: (page) => !openDetails(page),
+  },
+  "hextra/tab selected": {
+    write: (params) =>
+      `{{< hextra/tabs >}}{{< hextra/tab name="One" >}}1{{< /hextra/tab >}}{{< hextra/tab name="Two" ${params} >}}2{{< /hextra/tab >}}{{< /hextra/tabs >}}`,
+    isOn: (page) => /aria-selected="true"[^>]*>\s*Two\s*</.test(page),
+  },
+  "swaggerui-api deepLinking": {
+    write: (params) => `{{< swaggerui-api src="/openapi.json" ${params} >}}`,
+    isOn: (page) => /deepLinking:\s*true\b/.test(page),
+  },
+};
+const optInValues = { "": false, '=""': false, '="true"': true, '="True"': true, "=true": true, '="false"': false, "=false": false };
+const optInCases = Object.entries(optIn).flatMap(([name, { write, isOn }], i) =>
+  Object.entries(optInValues).map(([value, on], j) => {
+    const params = value && name.split(" ")[1] + value;
+    return { slug: `opt-in-${i}-${j}`, title: `${name.split(" ")[0]} ${params || "without options"}`, shortcode: write(params), isOn, on };
+  }),
+);
 
 let tmp;
 
@@ -194,6 +222,9 @@ before(() => {
   for (const [slug, [params]] of Object.entries(embed)) {
     writePage(slug, `{{< meshery-design-embed id="embedded-design-1" src="embed.js" ${params} >}}`);
   }
+  for (const { slug, shortcode } of optInCases) {
+    writePage(slug, shortcode);
+  }
   const syncedTabsBody = [
     '{{< hextra/tabs >}}',
     '  {{< hextra/tab name="Alpha" >}}First A{{< /hextra/tab >}}',
@@ -246,6 +277,10 @@ for (const [slug, [params, on]] of Object.entries(embed)) {
     assert.equal(page.includes("/catalog/content/design/1"), on, "Open Design link");
     assert.equal(page.includes('class="meshery-embed-open-link"'), on, "Open Design button class");
   });
+}
+
+for (const { slug, title, isOn, on } of optInCases) {
+  test(title, () => assert.equal(isOn(readPage(slug)), on));
 }
 
 test("hextra/tabs omits sync script and group attribute by default", () => {

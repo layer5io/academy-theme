@@ -5,7 +5,7 @@
     Your markdown content goes here.
   {{< /details >}}
 */}}
-<details class="details-shortcode" {{ if eq (.Get "open") "true" }}open{{ end }}>
+<details class="details-shortcode" {{ if eq (lower (.Get "open")) "true" }}open{{ end }}>
     <summary>
       <strong>{{ .Get "summary" }}</strong>
     </summary>

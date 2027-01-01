@@ -24,7 +24,7 @@
 {{- $base := printf "https://cdn.jsdelivr.net/npm/swagger-ui-dist@%s" $version -}}
 
 {{- $src := .Get "src" -}}
-{{- $deepLinking := eq (.Get "deepLinking" | default "false") "true" -}}
+{{- $deepLinking := eq (lower (.Get "deepLinking")) "true" -}}
 {{- $id := printf "swagger-ui-%d" .Ordinal -}}
 {{- $url := "" -}}
 
