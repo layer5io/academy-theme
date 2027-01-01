@@ -358,3 +358,41 @@ test("explicit final flag overrides File.Path order and optional final test stil
     (err) => /Final test cannot be optional/.test(err.stderr || err.message)
   );
 });
+
+test("more than one explicit final test in a section fails the build", () => {
+  const quiz = (title, extra) => ({ title, type: "test", questions: minimalQuestion, ...extra });
+
+  assert.throws(
+    () =>
+      buildIsolatedCourse({
+        "01-first-exam.md": quiz("First Exam", { final: true }),
+        "02-second-exam/_index.md": quiz("Second Exam", { final: true }),
+        "03-quiz.md": quiz("Quiz"),
+      }),
+    (err) =>
+      /Only one test per section can be marked as final, found 2: \S*01-first-exam\.md, \S*02-second-exam\/_index\.md/.test(
+        err.stderr || err.message
+      )
+  );
+});
+
+test("one explicit final test in each section builds", () => {
+  const quiz = (title, extra) => ({ title, type: "test", questions: minimalQuestion, ...extra });
+  const outputs = buildIsolatedCourse(
+    {
+      "01-quiz.md": quiz("Course Quiz", { final: false }),
+      "02-exam.md": quiz("Course Exam", { final: true }),
+      "module-1/_index.md": { title: "Module", type: "module" },
+      "module-1/01-quiz.md": quiz("Module Quiz"),
+      "module-1/02-exam.md": quiz("Module Exam", { final: true }),
+    },
+    ["01-quiz/index.json", "02-exam/index.json", "module-1/01-quiz/index.json", "module-1/02-exam/index.json"]
+  );
+
+  for (const [dir, title] of [["", "Course Quiz"], ["module-1/", "Module Quiz"]]) {
+    assert.equal(outputs[dir + "01-quiz/index.json"].final, false);
+    assert.deepEqual(outputs[dir + "01-quiz/index.json"].prerequisites, []);
+    assert.equal(outputs[dir + "02-exam/index.json"].final, true);
+    assert.deepEqual(outputs[dir + "02-exam/index.json"].prerequisites.map((p) => p.title), [title]);
+  }
+});

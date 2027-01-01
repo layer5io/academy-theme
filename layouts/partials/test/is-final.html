@@ -8,6 +8,19 @@
   {{- if $page.Params.final -}}
     {{- $isFinal = true -}}
 
+    {{/* ❌ Disallow more than one explicit final test per section */}}
+    {{- with $page.Parent -}}
+      {{- $finalPaths := slice -}}
+      {{- range sort (where .Pages "Type" "test") "File.Path" -}}
+        {{- if .Params.final -}}
+          {{- $finalPaths = $finalPaths | append .File.Path -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if gt (len $finalPaths) 1 -}}
+        {{- errorf "Only one test per section can be marked as final, found %d: %s" (len $finalPaths) (delimit $finalPaths ", ") -}}
+      {{- end -}}
+    {{- end -}}
+
   {{/* ✅ Case 2 & 3: Determine based on sibling test pages ordered by File.Path */}}
   {{- else if $page.Parent -}}
     {{- $testPages := sort (where $page.Parent.Pages "Type" "test") "File.Path" -}}
