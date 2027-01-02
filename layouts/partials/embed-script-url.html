@@ -3,6 +3,9 @@
   Root-relative paths (files under static/) are resolved against baseURL;
   files next to a non-bundle page are resolved with page-file-url.html.
   Remote, protocol-relative, empty, and unparseable paths are returned as written.
+  Keep the .Host and "//" prefix checks with urls.Parse: protocol-relative URLs
+  ("//example.com/...") have an empty .Scheme, and "///..." also has an empty .Host,
+  so simplifying the guard would route them into the leading-"/" relURL branch.
   @param {dict} . - A dictionary containing:
   - "page" {page}: The page the script appears on.
   - "path" {string}: The script path as written.
