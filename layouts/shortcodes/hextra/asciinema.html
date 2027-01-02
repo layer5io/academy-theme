@@ -13,7 +13,7 @@
   @example {{< hextra/asciinema file="demo.cast" >}}
 */ -}}
 
-{{- $castFile := .Get "file" | default (.Get 0) -}}
+{{- $castFile := .Get "file" | default (.Get 0) | default "" -}}
 {{- $theme := .Get "theme" | default "asciinema" -}}
 {{- $speed := .Get "speed" | default 1 -}}
 {{- $autoplay := .Get "autoplay" | default false -}}
@@ -23,7 +23,8 @@
 {{- $filename := .Get "filename" | default "" -}}
 
 {{- /* Handle file path: support local files, absolute paths, and remote URLs */ -}}
-{{- $isLocal := not (urls.Parse $castFile).Scheme -}}
+{{- $parsed := (try (urls.Parse $castFile)).Value -}}
+{{- $isLocal := and $castFile $parsed (not $parsed.Scheme) (not $parsed.Host) -}}
 {{- $isPage := and (eq .Page.Kind "page") (not .Page.BundleType) -}}
 
 {{- if $isLocal -}}
@@ -47,7 +48,7 @@
     {{- if hasPrefix $castFile "/" -}}
       {{- $castFile = relURL (strings.TrimPrefix "/" $castFile) -}}
     {{- else -}}
-      {{- $castFile = relURL $castFile -}}
+      {{- $castFile = partial "page-file-url.html" (dict "page" .Page "path" $castFile) -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
+const base = "http://localhost/academy/";
 
 // The parameters as they are written in the shortcode call, and the options that should be on.
 const options = ["muted", "autoplay", "loop"];
@@ -40,7 +41,19 @@ const writePage = (slug, shortcode, extraFrontMatter = "") => {
   const fm = extraFrontMatter ? `title: ${slug}\n${extraFrontMatter}` : `title: ${slug}`;
   writeFileSync(join(dir, "_index.md"), `---\n${fm}\n---\n\n${shortcode}\n`);
 };
+const writeFile = (relPath, content) => {
+  const fullPath = join(tmp, "content", relPath);
+  mkdirSync(join(fullPath, ".."), { recursive: true });
+  writeFileSync(fullPath, content);
+};
 const readPage = (slug) => readFileSync(join(tmp, "public/learning-paths/org/path", slug, "index.html"), "utf8");
+const readCoursePage = (page) => readFileSync(join(tmp, "public/courses/org/course", page, "index.html"), "utf8");
+const isPublished = (page, src) => {
+  const url = new URL(src, `${base}courses/org/course/${page}/`).href;
+  if (!url.startsWith(base)) return false;
+  const target = join(tmp, "public", decodeURIComponent(url.slice(base.length)));
+  return statSync(target, { throwIfNoEntry: false })?.isFile() === true;
+};
 
 const decodeHtmlAttr = (value) =>
   value.replace(/&#34;|&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -219,7 +232,71 @@ before(() => {
     "asciinema-markers-quotes",
     '{{< hextra/asciinema file="demo.cast" markers=`1:It\'s "live",2:Done` >}}',
   );
-  execFileSync("hugo", ["-e", "dev", "--logLevel", "error", "--contentDir", join(tmp, "content"), "--destination", join(tmp, "public")], {
+  const castData = '{"version": 2, "width": 80, "height": 24}\n';
+  writeFile("courses/org/course/_index.md", "---\ntitle: Course\n---\n");
+  writeFile("courses/org/course/demo.cast", castData);
+  writeFile("courses/org/course/pods/demo.cast", castData);
+  writeFile("courses/org/course/pods/diagrams/sub.cast", castData);
+  writeFile("courses/org/course/pods/my demo.cast", castData);
+  writeFile("courses/org/course/pods/04-own-folder/own.cast", castData);
+  writeFile("courses/org/course/bundle/demo.cast", castData);
+  writeFile(
+    "courses/org/course/pods/_index.md",
+    [
+      "---",
+      "title: Pods section",
+      "---",
+      "",
+      '{{< hextra/asciinema file="demo.cast" >}}',
+      '{{< hextra/asciinema file="diagrams/sub.cast" >}}',
+      "",
+    ].join("\n"),
+  );
+  writeFile(
+    "courses/org/course/pods/01-pods.md",
+    [
+      "---",
+      "title: Pods lesson",
+      "---",
+      "",
+      '{{< hextra/asciinema file="demo.cast" >}}',
+      '{{< hextra/asciinema "demo.cast" >}}',
+      '{{< hextra/asciinema file="diagrams/sub.cast" >}}',
+      '{{< hextra/asciinema file="my demo.cast" >}}',
+      "",
+    ].join("\n"),
+  );
+  writeFile(
+    "courses/org/course/pods/02-slug.md",
+    '---\ntitle: Slugged lesson\nslug: renamed\n---\n\n{{< hextra/asciinema file="demo.cast" >}}\n',
+  );
+  writeFile(
+    "courses/org/course/pods/03-as-written.md",
+    [
+      "---",
+      "title: Paths kept as written",
+      "---",
+      "",
+      '{{< hextra/asciinema file="../demo.cast" >}}',
+      '{{< hextra/asciinema file="./../demo.cast" >}}',
+      '{{< hextra/asciinema file="diagrams/../../demo.cast" >}}',
+      '{{< hextra/asciinema file="/casts/static.cast" >}}',
+      '{{< hextra/asciinema file="https://example.com/demo.cast" >}}',
+      '{{< hextra/asciinema file="//example.com/demo.cast" >}}',
+      '{{< hextra/asciinema file="" >}}',
+      "{{< hextra/asciinema >}}",
+      "",
+    ].join("\n"),
+  );
+  writeFile(
+    "courses/org/course/pods/04-own-folder.md",
+    '---\ntitle: Own folder lesson\n---\n\n{{< hextra/asciinema file="own.cast" >}}\n',
+  );
+  writeFile(
+    "courses/org/course/bundle/index.md",
+    '---\ntitle: Leaf bundle\n---\n\n{{< hextra/asciinema file="demo.cast" >}}\n',
+  );
+  execFileSync("hugo", ["-e", "dev", "--logLevel", "error", "--baseURL", base, "--contentDir", join(tmp, "content"), "--destination", join(tmp, "public")], {
     cwd: root,
     stdio: "inherit",
   });
@@ -345,6 +422,73 @@ test("hextra/asciinema preserves quotes inside marker labels", () => {
     [1, 'It\'s "live"'],
     [2, "Done"],
   ]);
+});
+
+test("hextra/asciinema resolves files placed next to a non-bundle page", () => {
+  const { created } = runAsciinemaInit(readCoursePage("pods/01-pods"));
+  const files = created.map((c) => c.castFile);
+  assert.deepEqual(files, ["../demo.cast", "../demo.cast", "../diagrams/sub.cast", "../my demo.cast"]);
+  for (const file of files) {
+    assert.ok(isPublished("pods/01-pods", file), `pods/01-pods: ${file} should point to a published file`);
+  }
+
+  const slugged = runAsciinemaInit(readCoursePage("pods/renamed")).created.map((c) => c.castFile);
+  assert.deepEqual(slugged, ["../demo.cast"]);
+  assert.ok(isPublished("pods/renamed", slugged[0]), `pods/renamed: ${slugged[0]} should point to a published file`);
+});
+
+test("hextra/asciinema keeps section pages and leaf bundles working", () => {
+  const sectionFiles = runAsciinemaInit(readCoursePage("pods")).created.map((c) => c.castFile);
+  assert.equal(sectionFiles.length, 2);
+  for (const file of sectionFiles) {
+    assert.ok(isPublished("pods", file), `pods: ${file} should point to a published file`);
+  }
+
+  const bundleFiles = runAsciinemaInit(readCoursePage("bundle")).created.map((c) => c.castFile);
+  assert.equal(bundleFiles.length, 1);
+  assert.ok(isPublished("bundle", bundleFiles[0]), `bundle: ${bundleFiles[0]} should point to a published file`);
+});
+
+test("hextra/asciinema resolves files in a folder named like the page", () => {
+  const files = runAsciinemaInit(readCoursePage("pods/04-own-folder")).created.map((c) => c.castFile);
+  assert.deepEqual(files, ["own.cast"]);
+  assert.ok(isPublished("pods/04-own-folder", files[0]), `pods/04-own-folder: ${files[0]} should point to a published file`);
+});
+
+test("hextra/asciinema preserves parent-relative, root-relative, remote, protocol-relative, and empty paths", () => {
+  const files = runAsciinemaInit(readCoursePage("pods/03-as-written")).created.map((c) => c.castFile);
+  assert.deepEqual(files, [
+    "../demo.cast",
+    "./../demo.cast",
+    "diagrams/../../demo.cast",
+    "/academy/casts/static.cast",
+    "https://example.com/demo.cast",
+    "//example.com/demo.cast",
+    "",
+    "",
+  ]);
+});
+
+test("hextra/asciinema preserves invalid percent-escape paths without failing the build", () => {
+  const isolated = mkdtempSync(join(tmpdir(), "shortcodes-escape-"));
+  try {
+    mkdirSync(join(isolated, "content/courses/org/course/pods"), { recursive: true });
+    writeFileSync(join(isolated, "content/courses/org/course/_index.md"), "---\ntitle: Course\n---\n");
+    writeFileSync(
+      join(isolated, "content/courses/org/course/pods/bad-escape.md"),
+      '---\ntitle: Bad escape\n---\n\n{{< hextra/asciinema file="a%zz.cast" >}}\n',
+    );
+    execFileSync(
+      "hugo",
+      ["-e", "dev", "--logLevel", "error", "--baseURL", base, "--contentDir", join(isolated, "content"), "--destination", join(isolated, "public")],
+      { cwd: root, stdio: "pipe" },
+    );
+    const html = readFileSync(join(isolated, "public/courses/org/course/pods/bad-escape/index.html"), "utf8");
+    const files = runAsciinemaInit(html).created.map((c) => c.castFile);
+    assert.deepEqual(files, ["a%zz.cast"]);
+  } finally {
+    rmSync(isolated, { recursive: true, force: true });
+  }
 });
 
 describe("meshery-design-embed script URL resolution", () => {
