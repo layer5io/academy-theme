@@ -26,13 +26,36 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- if and (ne $academyBaseURL "") (not (hasPrefix $academyBaseURL "http://")) (not (hasPrefix $academyBaseURL "https://")) -}}
+{{- if hasPrefix $academyBaseURL "/" -}}
+  {{- $academyBaseURL = "" -}}
+{{- else if and (ne $academyBaseURL "") (not (hasPrefix $academyBaseURL "http://")) (not (hasPrefix $academyBaseURL "https://")) -}}
   {{- $academyBaseURL = printf "https://%s" $academyBaseURL -}}
 {{- end -}}
-{{- $academyBaseURL = replaceRE `/academy/.*$` "" $academyBaseURL -}}
-{{- $academyBaseURL = strings.TrimSuffix "/" $academyBaseURL -}}
+{{- if ne $academyBaseURL "" -}}
+  {{- $normalizedAcademyBase := "" -}}
+  {{- $parsedAcademyBase := try (urls.Parse $academyBaseURL) -}}
+  {{- if not $parsedAcademyBase.Err -}}
+    {{- with $parsedAcademyBase.Value -}}
+      {{- if and .Scheme .Host -}}
+        {{- $academyPath := replaceRE `/academy(/.*)?$` "" .Path -}}
+        {{- $academyPath = strings.TrimRight "/" $academyPath -}}
+        {{- $normalizedAcademyBase = printf "%s://%s%s" .Scheme .Host $academyPath -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $academyBaseURL = $normalizedAcademyBase -}}
+{{- end -}}
 {{- if and (ne $academyBaseURL "") (ne $consoleURL "") (not (hasPrefix $consoleURL "http://")) (not (hasPrefix $consoleURL "https://")) -}}
   {{- $consoleURL = printf "%s/academy/instructors-console" $academyBaseURL -}}
+{{- end -}}
+{{- $siteBasePath := "" -}}
+{{- with (try (urls.Parse $site.BaseURL)).Value -}}
+  {{- with .Path -}}
+    {{- $cleanedBasePath := path.Clean . -}}
+    {{- if and (ne $cleanedBasePath ".") (ne $cleanedBasePath "/") -}}
+      {{- $siteBasePath = cond (hasPrefix $cleanedBasePath "/") $cleanedBasePath (printf "/%s" $cleanedBasePath) -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 
 {{- $validationMode := "warn" -}}
@@ -146,12 +169,26 @@
       {{- $draftWarning = add $draftWarning 1 -}}
     {{- end -}}
 
+    {{- $productionPath := .RelPermalink -}}
+    {{- if and (ne $siteBasePath "") (or (eq $productionPath $siteBasePath) (hasPrefix $productionPath (printf "%s/" $siteBasePath))) -}}
+      {{- $productionPath = strings.TrimPrefix $siteBasePath $productionPath -}}
+    {{- end -}}
+    {{- /* is-root-content.html only selects learning-paths, certifications, and
+           challenges (never a top-level "academy" section), so any remaining leading
+           /academy segment is a mount/permalink prefix rather than a content section. */ -}}
+    {{- if or (eq $productionPath "/academy") (hasPrefix $productionPath "/academy/") -}}
+      {{- $productionPath = strings.TrimPrefix "/academy" $productionPath -}}
+    {{- end -}}
+    {{- if not (hasPrefix $productionPath "/") -}}
+      {{- $productionPath = printf "/%s" $productionPath -}}
+    {{- end -}}
+
     {{- $items = $items | append (dict
       "title" $title
       "contentType" $contentType
       "sourcePath" $filePath
       "relPermalink" .RelPermalink
-      "productionPermalink" (cond (ne $academyBaseURL "") (printf "%s/academy%s" $academyBaseURL .RelPermalink) "")
+      "productionPermalink" (cond (ne $academyBaseURL "") (printf "%s/academy%s" $academyBaseURL $productionPath) "")
       "orgID" $orgID
       "contentID" $contentID
       "status" $status
