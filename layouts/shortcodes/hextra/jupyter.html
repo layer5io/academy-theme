@@ -2,50 +2,67 @@
   Hextra Jupyter Notebook shortcode (Bootstrap 5 port).
   Renders a Jupyter notebook (.ipynb) as code blocks and markdown.
 
-  @param {string} 0               Path or URL of the Jupyter notebook.
+  @param {string} 0|src            Path or URL of the Jupyter notebook (positional or named).
   @param {bool}   allowUnsafeHTML  Allow raw HTML from notebook outputs (default: false).
+  @param {string} filename         Optional filename attribute for rendered code blocks.
 
   @example {{% hextra/jupyter "notebook.ipynb" %}}
+  @example {{% hextra/jupyter src="notebook.ipynb" allowUnsafeHTML=true filename="demo.py" %}}
 */ -}}
 
-{{- $path := .Get 0 -}}
-{{- $allowUnsafeHTML := eq (.Get "allowUnsafeHTML") "true" -}}
-{{- $filename := .Get "filename" -}}
+{{- $path := "" -}}
+{{- $allowUnsafeHTML := false -}}
+{{- $filename := "" -}}
+{{- if .IsNamedParams -}}
+  {{- $path = .Get "src" | default "" -}}
+  {{- $allowUnsafeHTML = eq (lower (.Get "allowUnsafeHTML")) "true" -}}
+  {{- $filename = .Get "filename" | default "" -}}
+{{- else -}}
+  {{- $path = .Get 0 | default "" -}}
+{{- end -}}
 {{- $fileAttr := "" -}}
 {{- if $filename -}}{{- $fileAttr = printf " {filename=\"%s\"}" $filename -}}{{- end -}}
 {{- $data := "" -}}
 {{- $page := .Page -}}
 
-{{- $isLocal := not (urls.Parse $path).Scheme -}}
-{{- $isPage := and (eq .Page.Kind "page") (not .Page.BundleType) -}}
-
-{{- if (not $isLocal) -}}
-  {{- with resources.GetRemote $path -}}
-    {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
-  {{- else -}}
-    {{- errorf "Remote resource not found: %s" $path -}}
-  {{- end -}}
-{{- else if (not $isPage) -}}
-  {{- with .Page.Resources.Get $path -}}
-    {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
-  {{- else -}}
-    {{- errorf "Local resource not found: %s" $path -}}
-  {{- end -}}
+{{- if not $path -}}
+  {{- errorf "The %q shortcode requires a notebook path via positional parameter 0 or named parameter \"src\". See %s" .Name .Position -}}
 {{- else -}}
-  {{- with resources.Get $path -}}
-    {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
+  {{- $isLocal := not (urls.Parse $path).Scheme -}}
+  {{- $isPage := and (eq .Page.Kind "page") (not .Page.BundleType) -}}
+
+  {{- if (not $isLocal) -}}
+    {{- with resources.GetRemote $path -}}
+      {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
+    {{- else -}}
+      {{- errorf "Remote resource not found: %s" $path -}}
+    {{- end -}}
+  {{- else if (not $isPage) -}}
+    {{- with .Page.Resources.Get $path -}}
+      {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
+    {{- else -}}
+      {{- errorf "Local resource not found: %s" $path -}}
+    {{- end -}}
   {{- else -}}
-    {{- errorf "Local resource not found: %s" $path -}}
+    {{- with resources.Get $path -}}
+      {{- with unmarshal .Content -}}{{- $data = . -}}{{- end -}}
+    {{- else -}}
+      {{- errorf "Local resource not found: %s" $path -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 
+{{- with $data -}}
 {{- $language := index $data "metadata" "language_info" "name" | default "python" -}}
 
 {{- with index $data "cells" -}}
   {{- range $cell := . -}}
     {{- if eq (index $cell "cell_type") "code" -}}
-      {{- $source := index $cell "source" -}}
-      {{- $sourceContent := (cond (reflect.IsSlice $source) (delimit $source "") $source) -}}
+      {{- $sourceContent := "" -}}
+      {{- with index $cell "source" -}}
+        {{- $sourceContent = . -}}
+        {{- if reflect.IsSlice . -}}{{- $sourceContent = delimit . "" -}}{{- end -}}
+      {{- end -}}
 {{- with ($sourceContent | strings.Chomp) -}}
 {{ (printf "\n\n```%s%s\n%s\n```\n" $language $fileAttr .) | safeHTML -}}
 {{- end -}}
@@ -62,21 +79,26 @@
                   <img src="data:image/png;base64,{{- $image -}}" alt="Jupyter output" class="img-fluid" />
                 {{- end -}}
               {{- else if eq (index $output "output_type") "stream" -}}
-                {{- $text := index $output "text" -}}
-                {{- $textContent := (cond (reflect.IsSlice $text) (delimit $text "") $text) -}}
-                <pre class="mb-0 p-1">{{- $textContent -}}</pre>
+                {{- with index $output "text" -}}
+                  {{- $textContent := . -}}
+                  {{- if reflect.IsSlice . -}}{{- $textContent = delimit . "" -}}{{- end -}}
+                  <pre class="mb-0 p-1">{{- $textContent -}}</pre>
+                {{- end -}}
               {{- else if eq (index $output "output_type") "execute_result" -}}
-                {{- $resultData := index $output "data" -}}
-                {{- $text := index $resultData "text/plain" -}}
-                {{- $textContent := (cond (reflect.IsSlice $text) (delimit $text "") $text) -}}
-                <pre class="mb-0 p-1">{{- $textContent -}}</pre>
-                {{- if $allowUnsafeHTML -}}
-                  {{- $html := index $resultData "text/html" -}}
-                  {{- if $html -}}
-                    {{- $htmlText := delimit $html "" -}}
-                    <div class="mt-1">
-                      {{- $htmlText | safeHTML -}}
-                    </div>
+                {{- with index $output "data" -}}
+                  {{- with index . "text/plain" -}}
+                    {{- $textContent := . -}}
+                    {{- if reflect.IsSlice . -}}{{- $textContent = delimit . "" -}}{{- end -}}
+                    <pre class="mb-0 p-1">{{- $textContent -}}</pre>
+                  {{- end -}}
+                  {{- if $allowUnsafeHTML -}}
+                    {{- with index . "text/html" -}}
+                      {{- $htmlText := . -}}
+                      {{- if reflect.IsSlice . -}}{{- $htmlText = delimit . "" -}}{{- end -}}
+                      <div class="mt-1">
+                        {{- $htmlText | safeHTML -}}
+                      </div>
+                    {{- end -}}
                   {{- end -}}
                 {{- end -}}
               {{- end -}}
@@ -85,9 +107,12 @@
         {{- end -}}
       </div>
     {{- else if eq (index $cell "cell_type") "markdown" -}}
-        {{- $source := index $cell "source" -}}
-        {{- $sourceContent := (cond (reflect.IsSlice $source) (delimit $source "") $source) -}}
+      {{- with index $cell "source" -}}
+        {{- $sourceContent := . -}}
+        {{- if reflect.IsSlice . -}}{{- $sourceContent = delimit . "" -}}{{- end -}}
 {{ $page.RenderString $sourceContent }}
+      {{- end -}}
     {{- end -}}
   {{- end -}}
+{{- end -}}
 {{- end -}}
