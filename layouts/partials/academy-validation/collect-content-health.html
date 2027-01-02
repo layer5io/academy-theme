@@ -26,13 +26,24 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- if and (ne $academyBaseURL "") (not (hasPrefix $academyBaseURL "http://")) (not (hasPrefix $academyBaseURL "https://")) -}}
+{{- if hasPrefix $academyBaseURL "/" -}}
+  {{- $academyBaseURL = "" -}}
+{{- else if and (ne $academyBaseURL "") (not (hasPrefix $academyBaseURL "http://")) (not (hasPrefix $academyBaseURL "https://")) -}}
   {{- $academyBaseURL = printf "https://%s" $academyBaseURL -}}
 {{- end -}}
-{{- $academyBaseURL = replaceRE `/academy/.*$` "" $academyBaseURL -}}
-{{- $academyBaseURL = strings.TrimSuffix "/" $academyBaseURL -}}
+{{- $academyBaseURL = replaceRE `/academy([/?#].*)?$` "" $academyBaseURL -}}
+{{- $academyBaseURL = strings.TrimRight "/" $academyBaseURL -}}
 {{- if and (ne $academyBaseURL "") (ne $consoleURL "") (not (hasPrefix $consoleURL "http://")) (not (hasPrefix $consoleURL "https://")) -}}
   {{- $consoleURL = printf "%s/academy/instructors-console" $academyBaseURL -}}
+{{- end -}}
+{{- $siteBasePath := "" -}}
+{{- with (try (urls.Parse $site.BaseURL)).Value -}}
+  {{- with .Path -}}
+    {{- $cleanedBasePath := path.Clean . -}}
+    {{- if and (ne $cleanedBasePath ".") (ne $cleanedBasePath "/") -}}
+      {{- $siteBasePath = cond (hasPrefix $cleanedBasePath "/") $cleanedBasePath (printf "/%s" $cleanedBasePath) -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 
 {{- $validationMode := "warn" -}}
@@ -146,12 +157,23 @@
       {{- $draftWarning = add $draftWarning 1 -}}
     {{- end -}}
 
+    {{- $productionPath := .RelPermalink -}}
+    {{- if and (ne $siteBasePath "") (or (eq $productionPath $siteBasePath) (hasPrefix $productionPath (printf "%s/" $siteBasePath))) -}}
+      {{- $productionPath = strings.TrimPrefix $siteBasePath $productionPath -}}
+    {{- end -}}
+    {{- if or (eq $productionPath "/academy") (hasPrefix $productionPath "/academy/") -}}
+      {{- $productionPath = strings.TrimPrefix "/academy" $productionPath -}}
+    {{- end -}}
+    {{- if not (hasPrefix $productionPath "/") -}}
+      {{- $productionPath = printf "/%s" $productionPath -}}
+    {{- end -}}
+
     {{- $items = $items | append (dict
       "title" $title
       "contentType" $contentType
       "sourcePath" $filePath
       "relPermalink" .RelPermalink
-      "productionPermalink" (cond (ne $academyBaseURL "") (printf "%s/academy%s" $academyBaseURL .RelPermalink) "")
+      "productionPermalink" (cond (ne $academyBaseURL "") (printf "%s/academy%s" $academyBaseURL $productionPath) "")
       "orgID" $orgID
       "contentID" $contentID
       "status" $status
