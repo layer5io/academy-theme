@@ -179,6 +179,7 @@ test("params.academy.baseURL ending in /academy without trailing slash strips /a
     ["base-no-slash", "https://cloud.meshery.io/academy"],
     ["base-no-scheme", "cloud.meshery.io/academy"],
     ["base-with-slash", "https://cloud.meshery.io/academy/"],
+    ["base-with-query-fragment", "https://cloud.meshery.io/academy?tab=1#top"],
   ]) {
     const html = await buildToolkit(name, { academyParams: { baseURL: value } });
     const links = getPageLinks(html);
@@ -189,20 +190,30 @@ test("params.academy.baseURL ending in /academy without trailing slash strips /a
 });
 
 test("hostname containing academy is preserved when stripping /academy path", async () => {
-  const html = await buildToolkit("academy-host", {
-    academyParams: { domain: "academy.example.com" },
-  });
-  const links = getPageLinks(html);
+  for (const [name, academyParams, expectedOrigin] of [
+    ["academy-host", { domain: "academy.example.com" }, "https://academy.example.com"],
+    ["single-label-domain", { domain: "academy" }, "https://academy"],
+    ["single-label-baseurl", { baseURL: "https://academy" }, "https://academy"],
+    ["single-label-baseurl-slash", { baseURL: "https://academy/" }, "https://academy"],
+    ["single-label-baseurl-path", { baseURL: "https://academy/academy" }, "https://academy"],
+    ["single-label-baseurl-path-slash", { baseURL: "https://academy/academy/" }, "https://academy"],
+    ["single-label-port-path", { baseURL: "http://academy:8080/academy" }, "http://academy:8080"],
+    ["single-label-console", { consoleURL: "https://academy/academy/instructors-console" }, "https://academy"],
+  ]) {
+    const html = await buildToolkit(name, { academyParams });
+    const links = getPageLinks(html);
 
-  assert.equal(links["Ready Path"], `https://academy.example.com/academy/learning-paths/${orgId}/demo-path/`);
-  assert.equal(links["Academy Slug Path"], `https://academy.example.com/academy/learning-paths/${orgId}/academy/`);
-  assert.deepEqual(getConsoleLinks(html), ["https://academy.example.com/academy/instructors-console"]);
+    assert.equal(links["Ready Path"], `${expectedOrigin}/academy/learning-paths/${orgId}/demo-path/`, name);
+    assert.equal(links["Academy Slug Path"], `${expectedOrigin}/academy/learning-paths/${orgId}/academy/`, name);
+    assert.deepEqual(getConsoleLinks(html), [`${expectedOrigin}/academy/instructors-console`], name);
+  }
 });
 
 test("omitted academy host params and relative consoleURL keep relative links", async () => {
   for (const [name, academyParams] of [
     ["omitted-host", {}],
     ["relative-console", { consoleURL: "/academy/instructors-console" }],
+    ["empty-host-baseurl", { baseURL: "https://" }],
   ]) {
     const html = await buildToolkit(name, { academyParams });
     const links = getPageLinks(html);
