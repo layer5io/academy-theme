@@ -1,10 +1,10 @@
 // Builds the quizzes and labs in ./content with this theme and checks the generated index.json and index.html files.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -395,4 +395,163 @@ test("one explicit final test in each section builds", () => {
     assert.equal(outputs[dir + "02-exam/index.json"].final, true);
     assert.deepEqual(outputs[dir + "02-exam/index.json"].prerequisites.map((p) => p.title), [title]);
   }
+});
+
+describe("lab embed script URL resolution", () => {
+  const base = "http://localhost/academy/";
+  let labTmp;
+  let labSite;
+
+  const writeFile = (relPath, contents = "") => {
+    const full = join(labTmp, relPath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, contents);
+  };
+
+  const readLabScripts = (page) => {
+    const html = readFileSync(join(labSite, "courses/org/course", page, "index.html"), "utf8");
+    return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"[^>]*\btype="module"[^>]*>/g)].map((m) => m[1]);
+  };
+
+  const isPublished = (page, src) => {
+    const url = new URL(src, `${base}courses/org/course/${page}/`);
+    const pathUrl = `${url.origin}${url.pathname}`;
+    if (!pathUrl.startsWith(base)) return false;
+    const target = join(labSite, decodeURIComponent(pathUrl.slice(base.length)));
+    return statSync(target, { throwIfNoEntry: false })?.isFile() === true;
+  };
+
+  before(() => {
+    labTmp = mkdtempSync(join(tmpdir(), "lab-embed-urls-"));
+    labSite = join(labTmp, "public");
+
+    writeFile("static/designs/starter-root.js", "export default 1;\n");
+    writeFile("static/designs/answer-root.js", "export default 2;\n");
+    writeFile("extra.yaml", `staticDir:\n  - static\n  - ${JSON.stringify(join(labTmp, "static"))}\n`);
+
+    writeFile("content/courses/org/course/_index.md", '---\ntitle: "Course"\ntype: "course"\n---\n');
+    writeFile("content/courses/org/course/parent.js", "export default 0;\n");
+    writeFile("content/courses/org/course/pods/_index.md", '---\ntitle: "Pods"\ntype: "module"\n---\n');
+    writeFile("content/courses/org/course/pods/starter.js", "export default 1;\n");
+    writeFile("content/courses/org/course/pods/embedded/answer.js", "export default 2;\n");
+    writeFile("content/courses/org/course/pods/my starter.js", "export default 3;\n");
+    writeFile("content/courses/org/course/pods/answer.js", "export default 4;\n");
+    writeFile("content/courses/org/course/pods/04-own-folder-lab/own-starter.js", "export default 5;\n");
+    writeFile("content/courses/org/course/pods/04-own-folder-lab/own-answer.js", "export default 6;\n");
+    writeFile("content/courses/org/course/bundle-lab/starter.js", "export default 7;\n");
+    writeFile("content/courses/org/course/section-lab/starter.js", "export default 8;\n");
+
+    const writeLab = (relPath, fm) => writeFile(`content/courses/org/course/${relPath}`, `---\n${JSON.stringify(fm)}\n---\n`);
+
+    writeLab("pods/01-sibling-lab.md", {
+      title: "Sibling Lab",
+      type: "lab",
+      starter_embed_link: { src: "starter.js", id: "starter-sibling" },
+      answer_embed_link: { src: "./embedded/answer.js", id: "answer-sibling" },
+    });
+    writeLab("pods/02-slug-lab.md", {
+      title: "Slugged Lab",
+      type: "lab",
+      slug: "renamed-lab",
+      starter_embed_link: { src: "my starter.js", id: "starter-slug" },
+      answer_embed_link: { src: "answer.js?v=1", id: "answer-slug" },
+    });
+    writeLab("pods/03-static-lab.md", {
+      title: "Static Lab",
+      type: "lab",
+      starter_embed_link: { src: "/designs/starter-root.js", id: "starter-static" },
+      answer_embed_link: { src: "/designs/answer-root.js?v=2", id: "answer-static" },
+    });
+    writeLab("pods/04-own-folder-lab.md", {
+      title: "Own Folder Lab",
+      type: "lab",
+      starter_embed_link: { src: "own-starter.js", id: "starter-own" },
+      answer_embed_link: { src: "./own-answer.js", id: "answer-own" },
+    });
+    writeLab("bundle-lab/index.md", {
+      title: "Bundle Lab",
+      type: "lab",
+      starter_embed_link: { src: "./starter.js", id: "starter-bundle" },
+      answer_embed_link: { src: "/designs/answer-root.js", id: "answer-bundle" },
+    });
+    writeLab("section-lab/_index.md", {
+      title: "Section Lab",
+      type: "lab",
+      starter_embed_link: { src: "starter.js", id: "starter-section" },
+      answer_embed_link: { src: "/designs/answer-root.js", id: "answer-section" },
+    });
+    writeLab("pods/05-parent-lab.md", {
+      title: "Parent Lab",
+      type: "lab",
+      starter_embed_link: { src: "../parent.js", id: "starter-parent" },
+      answer_embed_link: { src: "./../parent.js", id: "answer-parent" },
+    });
+    writeLab("pods/06-nested-parent-lab.md", {
+      title: "Nested Parent Lab",
+      type: "lab",
+      starter_embed_link: { src: "embedded/../../parent.js", id: "starter-nested-parent" },
+      answer_embed_link: { src: "a%zz.js", id: "answer-bad-escape" },
+    });
+    writeLab("pods/07-remote-lab.md", {
+      title: "Remote Lab",
+      type: "lab",
+      starter_embed_link: { src: "https://example.com/starter.js", id: "starter-remote" },
+      answer_embed_link: { src: "//example.com/answer.js", id: "answer-proto-rel" },
+    });
+
+    execFileSync(
+      "hugo",
+      [
+        "-e",
+        "dev",
+        "--logLevel",
+        "error",
+        "--baseURL",
+        base,
+        "--config",
+        `hugo.yaml,${join(labTmp, "extra.yaml")}`,
+        "--contentDir",
+        join(labTmp, "content"),
+        "--destination",
+        labSite,
+      ],
+      { cwd: root, stdio: "inherit" },
+    );
+  });
+
+  after(() => rmSync(labTmp, { recursive: true, force: true }));
+
+  test("resolves starter and answer embed scripts next to non-bundle labs and under static/", () => {
+    for (const [page, expected] of [
+      ["pods/01-sibling-lab", ["../starter.js", ".././embedded/answer.js"]],
+      ["pods/renamed-lab", ["../my%20starter.js", "../answer.js?v=1"]],
+      ["pods/03-static-lab", ["/academy/designs/starter-root.js", "/academy/designs/answer-root.js?v=2"]],
+    ]) {
+      const scripts = readLabScripts(page);
+      assert.deepEqual(scripts, expected, page);
+      for (const src of scripts) {
+        assert.ok(isPublished(page, src), `${page}: missing published file for ${src}`);
+      }
+    }
+  });
+
+  test("keeps own-folder, leaf bundle, and section lab scripts working", () => {
+    for (const [page, expected] of [
+      ["pods/04-own-folder-lab", ["own-starter.js", "./own-answer.js"]],
+      ["bundle-lab", ["./starter.js", "/academy/designs/answer-root.js"]],
+      ["section-lab", ["starter.js", "/academy/designs/answer-root.js"]],
+    ]) {
+      const scripts = readLabScripts(page);
+      assert.deepEqual(scripts, expected, page);
+      for (const src of scripts) {
+        assert.ok(isPublished(page, src), `${page}: missing published file for ${src}`);
+      }
+    }
+  });
+
+  test("preserves parent-relative, remote, protocol-relative, and bad-escape lab embed paths", () => {
+    assert.deepEqual(readLabScripts("pods/05-parent-lab"), ["../parent.js", "./../parent.js"]);
+    assert.deepEqual(readLabScripts("pods/06-nested-parent-lab"), ["embedded/../../parent.js", "a%25zz.js"]);
+    assert.deepEqual(readLabScripts("pods/07-remote-lab"), ["https://example.com/starter.js", "//example.com/answer.js"]);
+  });
 });

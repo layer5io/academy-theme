@@ -35,7 +35,7 @@
 
       {{ if $hasStarterEmbed }}
         <div id="{{ $starterEmbed.id }}" class="meshery-embed-container full"></div>
-        <script src="{{ $starterEmbed.src }}" type="module"></script>
+        <script src="{{ partial "embed-script-url.html" (dict "page" . "path" $starterEmbed.src) }}" type="module"></script>
       {{ end }}
     </div>
   {{ end }}
@@ -61,7 +61,7 @@
 
       {{ if $hasAnswerEmbed }}
         <div id="{{ $answerEmbed.id }}" class="meshery-embed-container full"></div>
-        <script src="{{ $answerEmbed.src }}" type="module"></script>
+        <script src="{{ partial "embed-script-url.html" (dict "page" . "path" $answerEmbed.src) }}" type="module"></script>
       {{ end }}
     </div>
   {{ end }}

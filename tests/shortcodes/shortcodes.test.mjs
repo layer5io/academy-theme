@@ -1,10 +1,10 @@
 // Builds one page per parameter value with this theme and checks that "false" turns a shortcode option off.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { dirname, join } from "node:path";
+import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
@@ -345,4 +345,205 @@ test("hextra/asciinema preserves quotes inside marker labels", () => {
     [1, 'It\'s "live"'],
     [2, "Done"],
   ]);
+});
+
+describe("meshery-design-embed script URL resolution", () => {
+  const base = "http://localhost/academy/";
+  let embedTmp;
+  let embedSite;
+  let rootBaseSite;
+
+  const writeFile = (relPath, contents = "") => {
+    const full = join(embedTmp, relPath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, contents);
+  };
+
+  const readEmbedScripts = (siteDir, page) => {
+    const html = readFileSync(join(siteDir, "courses/org/course", page, "index.html"), "utf8");
+    return [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"[^>]*\btype="module"[^>]*>/g)].map((m) => m[1]);
+  };
+
+  const isPublished = (siteDir, baseUrl, page, src) => {
+    const url = new URL(src, `${baseUrl}courses/org/course/${page}/`);
+    const pathUrl = `${url.origin}${url.pathname}`;
+    if (!pathUrl.startsWith(baseUrl)) return false;
+    const target = join(siteDir, decodeURIComponent(pathUrl.slice(baseUrl.length)));
+    return statSync(target, { throwIfNoEntry: false })?.isFile() === true;
+  };
+
+  before(() => {
+    embedTmp = mkdtempSync(join(tmpdir(), "embed-urls-"));
+    embedSite = join(embedTmp, "public");
+    rootBaseSite = join(embedTmp, "public-root");
+
+    writeFile("static/designs/root.js", "export default 1;\n");
+    writeFile("static/designs/my root.js", "export default 2;\n");
+    writeFile("extra.yaml", `staticDir:\n  - static\n  - ${JSON.stringify(join(embedTmp, "static"))}\n`);
+
+    writeFile("content/courses/org/course/_index.md", '---\ntitle: "Course"\ntype: "course"\n---\n');
+    writeFile("content/courses/org/course/parent.js", "export default 0;\n");
+    writeFile("content/courses/org/course/pods/embed.js", "export default 1;\n");
+    writeFile("content/courses/org/course/pods/diagrams/sub.js", "export default 2;\n");
+    writeFile("content/courses/org/course/pods/my embed.js", "export default 3;\n");
+    writeFile("content/courses/org/course/pods/04-own-folder/own.js", "export default 4;\n");
+    writeFile("content/courses/org/course/bundle/embed.js", "export default 5;\n");
+
+    writeFile(
+      "content/courses/org/course/pods/_index.md",
+      [
+        "---",
+        'title: "Pods section"',
+        "---",
+        '{{< meshery-design-embed id="d-sec-1" src="embed.js" >}}',
+        '{{< meshery-design-embed id="d-sec-2" src="/designs/root.js" >}}',
+      ].join("\n"),
+    );
+
+    writeFile(
+      "content/courses/org/course/pods/01-pods.md",
+      [
+        "---",
+        'title: "Pods lesson"',
+        "---",
+        '{{< meshery-design-embed id="d-1" src="embed.js" >}}',
+        '{{< meshery-design-embed id="d-2" src="./embed.js" >}}',
+        '{{< meshery-design-embed id="d-3" src="diagrams/sub.js" >}}',
+        '{{< meshery-design-embed id="d-4" src="my embed.js" >}}',
+        '{{< meshery-design-embed id="d-5" src="embed.js?v=1" >}}',
+        '{{< meshery-design-embed id="d-6" src="/designs/root.js" >}}',
+        '{{< meshery-design-embed id="d-7" src="/designs/my root.js" >}}',
+        '{{< meshery-design-embed id="d-8" src="/designs/root.js?v=1" >}}',
+      ].join("\n"),
+    );
+
+    writeFile(
+      "content/courses/org/course/pods/02-slug.md",
+      [
+        "---",
+        'title: "Slugged lesson"',
+        'slug: "renamed"',
+        "---",
+        '{{< meshery-design-embed id="d-slug-1" src="embed.js" >}}',
+        '{{< meshery-design-embed id="d-slug-2" src="/designs/root.js" >}}',
+      ].join("\n"),
+    );
+
+    writeFile(
+      "content/courses/org/course/pods/04-own-folder.md",
+      [
+        "---",
+        'title: "Own folder lesson"',
+        "---",
+        '{{< meshery-design-embed id="d-own-1" src="own.js" >}}',
+      ].join("\n"),
+    );
+
+    writeFile(
+      "content/courses/org/course/bundle/index.md",
+      [
+        "---",
+        'title: "Bundle lesson"',
+        "---",
+        '{{< meshery-design-embed id="d-b-1" src="embed.js" >}}',
+        '{{< meshery-design-embed id="d-b-2" src="/designs/root.js" >}}',
+      ].join("\n"),
+    );
+
+    writeFile(
+      "content/courses/org/course/pods/03-as-written.md",
+      [
+        "---",
+        'title: "As written paths"',
+        "---",
+        '{{< meshery-design-embed id="d-aw-1" src="../parent.js" >}}',
+        '{{< meshery-design-embed id="d-aw-2" src="./../parent.js" >}}',
+        '{{< meshery-design-embed id="d-aw-3" src="diagrams/../../parent.js" >}}',
+        '{{< meshery-design-embed id="d-aw-4" src="https://example.com/embed.js" >}}',
+        '{{< meshery-design-embed id="d-aw-5" src="//example.com/embed.js" >}}',
+        '{{< meshery-design-embed id="d-aw-6" src="///example.com/embed.js" >}}',
+        '{{< meshery-design-embed id="d-aw-7" src="a%zz.js" >}}',
+        '{{< meshery-design-embed id="d-aw-8" src="" >}}',
+        '{{< meshery-design-embed id="d-aw-9" >}}',
+      ].join("\n"),
+    );
+
+    const commonArgs = [
+      "-e",
+      "dev",
+      "--logLevel",
+      "error",
+      "--config",
+      `hugo.yaml,${join(embedTmp, "extra.yaml")}`,
+      "--contentDir",
+      join(embedTmp, "content"),
+    ];
+    execFileSync("hugo", [...commonArgs, "--baseURL", base, "--destination", embedSite], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    execFileSync("hugo", [...commonArgs, "--baseURL", "http://localhost/", "--destination", rootBaseSite], {
+      cwd: root,
+      stdio: "inherit",
+    });
+  });
+
+  after(() => rmSync(embedTmp, { recursive: true, force: true }));
+
+  test("resolves files next to a non-bundle page and static root-relative paths under /academy/", () => {
+    const scripts = readEmbedScripts(embedSite, "pods/01-pods");
+    assert.deepEqual(scripts, [
+      "../embed.js",
+      ".././embed.js",
+      "../diagrams/sub.js",
+      "../my%20embed.js",
+      "../embed.js?v=1",
+      "/academy/designs/root.js",
+      "/academy/designs/my%20root.js",
+      "/academy/designs/root.js?v=1",
+    ]);
+    for (const src of scripts) {
+      assert.ok(isPublished(embedSite, base, "pods/01-pods", src), `missing published file for ${src}`);
+    }
+
+    const slugScripts = readEmbedScripts(embedSite, "pods/renamed");
+    assert.deepEqual(slugScripts, ["../embed.js", "/academy/designs/root.js"]);
+    for (const src of slugScripts) {
+      assert.ok(isPublished(embedSite, base, "pods/renamed", src), `missing published file for ${src}`);
+    }
+  });
+
+  test("keeps section, leaf bundle, own-folder, and root-baseURL scripts working", () => {
+    for (const [page, expected] of [
+      ["pods", ["embed.js", "/academy/designs/root.js"]],
+      ["bundle", ["embed.js", "/academy/designs/root.js"]],
+      ["pods/04-own-folder", ["own.js"]],
+    ]) {
+      const scripts = readEmbedScripts(embedSite, page);
+      assert.deepEqual(scripts, expected, page);
+      for (const src of scripts) {
+        assert.ok(isPublished(embedSite, base, page, src), `${page}: missing published file for ${src}`);
+      }
+    }
+
+    const rootScripts = readEmbedScripts(rootBaseSite, "pods/renamed");
+    assert.deepEqual(rootScripts, ["../embed.js", "/designs/root.js"]);
+    for (const src of rootScripts) {
+      assert.ok(isPublished(rootBaseSite, "http://localhost/", "pods/renamed", src), `root baseURL missing ${src}`);
+    }
+  });
+
+  test("preserves parent-relative, remote, protocol-relative, bad-escape, empty, and omitted src values", () => {
+    assert.deepEqual(readEmbedScripts(embedSite, "pods/03-as-written"), [
+      "../parent.js",
+      "./../parent.js",
+      "diagrams/../../parent.js",
+      "https://example.com/embed.js",
+      "//example.com/embed.js",
+      "///example.com/embed.js",
+      "a%25zz.js",
+      "",
+      "",
+    ]);
+  });
 });

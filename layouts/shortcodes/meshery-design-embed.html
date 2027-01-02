@@ -20,7 +20,7 @@
   This script is generated when exporting a design from kanvas.new.
   The `src` attribute specifies the script location, as provided by the user. 
 -->
-{{ $script := .Get "src" }}
+{{ $script := partial "embed-script-url.html" (dict "page" .Page "path" (.Get "src")) }}
 
 <!-- 
   Retrieve the unique ID for the embedded Meshery design. 
